@@ -1,0 +1,17 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: output
+---
+v2.0.13 | Terminal 2.0.13 | 2026-12-05T00:00:00Z | Grok Build 2.0.13
+*   Maps folded in the workshop open the right way up in the kitchen, the hall, and other rooms with a table
+desktop-v3.35 | Desktop 3.35 | 2026-12-16T00:00:00Z | Drawing on the map, notes in the margin, and a new compass
+New
+
+web-v2026-11-30 | Web 2026-11-30 | 2026-11-30T00:00:00Z | Grok Build web, week of Nov 30
+*   The globe now turns at three speeds, following the room's clock until you pick one in Stand > Base > Speed, and every lamp near it dims
+origin-v2026-11-09 | Origin 2026-11-09 | 2026-11-09T00:00:00Z | Origin, week of Nov 9
+*   The magnifier shows only marks you add, not ones already on the map, such as a fold or a stain
+ios-v1.19.0 | iOS 1.19.0 | 2026-11-17T00:00:00Z | Grok Build for iOS 1.19.0
+*   A map's case shows a tag with the number of sheets inside; turn it over for the map's sheets grouped by coast
+android-v0.4.0 | Android 0.4.0 | 2026-12-16T00:00:00Z | Grok Build for Android 0.4.0 beta
+*   A pocket atlas is now on the shelf

@@ -1,0 +1,6 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: output
+---
+1.6.0 | 1.6.0 | 1970-01-01T00:00:00Z | 1.6.0
+*   Added Garden View (`agy garden` with optional `--ripe` and a plant name, or `Alt+[` in an open session, with `Alt+[` and `Alt+]` moving between bed, row, and leaf layouts, plus the `Garden View on Start` setting in `/config`), a screen that sorts sample plants into `Seeds`, `Sprouts`, and `Harvest` lists beside a watering calendar, while keeping any saved `Rendering Mode` choice.

@@ -1,0 +1,14 @@
+# Text from publishers is parsed in a separate process (Decision 29 in docs/tech-stack.md).
+# Only `crates/sources/src/parse` may call these. Elsewhere, send a job through `worker::Parser`.
+disallowed-methods = [
+    { path = "scraper::Html::parse_document", reason = "add a job to `parse::jobs`" },
+    { path = "scraper::Html::parse_fragment", reason = "add a job to `parse::jobs`" },
+    { path = "feed_rs::parser::parse", reason = "add a job to `parse::jobs`" },
+    { path = "feed_rs::parser::Builder::build", reason = "add a job to `parse::jobs`" },
+    { path = "pulldown_cmark::Parser::new", reason = "add a job to `parse::jobs`" },
+    { path = "pulldown_cmark::Parser::new_ext", reason = "add a job to `parse::jobs`" },
+    { path = "ammonia::clean", reason = "add a job to `parse::jobs`" },
+    { path = "ammonia::Builder::clean", reason = "add a job to `parse::jobs`" },
+    { path = "htmd::convert", reason = "add a job to `parse::jobs`" },
+    { path = "htmd::HtmlToMarkdown::builder", reason = "add a job to `parse::jobs`" },
+]

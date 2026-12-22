@@ -1,0 +1,10 @@
+[
+  {
+    "id": 486557951,
+    "tag_name": "v2.1.352",
+    "name": "v2.1.352",
+    "html_url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.352",
+    "published_at": "2026-12-17T18:35:15Z",
+    "body": "## What's changed\n\n- Added `/tidy-shelf --by-colour` to sort a shelf and the shelves below it in one go, with books grouped by shelf. With `--label`, each shelf gets its own card"
+  }
+]

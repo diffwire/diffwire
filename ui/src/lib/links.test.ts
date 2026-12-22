@@ -1,0 +1,80 @@
+import { library } from "./state.svelte";
+import { expect, it, vi } from "vitest";
+import { checkNoteLink, extractTextDomain } from "./links";
+
+it("holds custom release URLs for confirmation even without anchor text", () => {
+  const open = vi.spyOn(library, "open").mockImplementation(() => {});
+  try {
+    const href = "https://example.org/release";
+    library.openNoteLink(href, false);
+    expect(open).not.toHaveBeenCalled();
+    expect(library.pendingLink).toMatchObject({ href, reason: "custom" });
+  } finally {
+    library.pendingLink = null;
+    open.mockRestore();
+  }
+});
+
+it("extracts domains from URLs and bare hostnames while ignoring versions and filenames", () => {
+  expect(extractTextDomain("https://docs.anthropic.com/en/api")).toBe(
+    "docs.anthropic.com",
+  );
+  expect(extractTextDomain("http://www.github.com/org/repo")).toBe(
+    "github.com",
+  );
+  expect(extractTextDomain("openai.com/pricing")).toBe("openai.com");
+  expect(extractTextDomain("claude.ai")).toBe("claude.ai");
+
+  expect(extractTextDomain("Release notes")).toBeNull();
+  expect(extractTextDomain("v1.2.3")).toBeNull();
+  expect(extractTextDomain("2026.12.15")).toBeNull();
+  expect(extractTextDomain("CHANGELOG.md")).toBeNull();
+  expect(extractTextDomain("package.json")).toBeNull();
+  expect(extractTextDomain("demo.gif")).toBeNull();
+  expect(extractTextDomain("src/main.ts")).toBeNull();
+});
+
+it("requires confirmation for Custom sources and mismatched URL/domain link text", () => {
+  // Official source with descriptive text -> direct open
+  expect(
+    checkNoteLink("https://github.com/org/repo/pull/1", "#1", true),
+  ).toEqual({ confirm: false, domain: "github.com" });
+
+  // Official source with matching domain text -> direct open
+  expect(
+    checkNoteLink("https://www.github.com/org/repo", "github.com/org/repo", true),
+  ).toEqual({ confirm: false, domain: "www.github.com" });
+
+  // Official source with spoofed domain text -> confirm (mismatch)
+  expect(
+    checkNoteLink("https://evil.example/login", "https://claude.ai/login", true),
+  ).toEqual({
+    confirm: true,
+    domain: "evil.example",
+    reason: "mismatch",
+    shownDomain: "claude.ai",
+  });
+
+  expect(
+    checkNoteLink("https://evil.example/phish", "docs.openai.com", true),
+  ).toEqual({
+    confirm: true,
+    domain: "evil.example",
+    reason: "mismatch",
+    shownDomain: "docs.openai.com",
+  });
+
+  expect(
+    checkNoteLink("https://evil.example", "clau\u200bde.ai", true).confirm,
+  ).toBe(true);
+
+  // Custom source always confirms, showing destination domain
+  expect(
+    checkNoteLink("https://example.org/release", "Read more", false),
+  ).toEqual({
+    confirm: true,
+    domain: "example.org",
+    reason: "custom",
+    shownDomain: null,
+  });
+});

@@ -1,0 +1,52 @@
+{
+  "name": "diffwire-ui",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "cd ../crates/app && tauri",
+    "e2e": "node e2e/smoke.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "webdriverio": "^10.2.0"
+  },
+  "overrides": {
+    "cheerio": {
+      "parse5": "^8.1.1",
+      "parse5-htmlparser2-tree-adapter": "^8.0.2",
+      "parse5-parser-stream": "^8.1.1"
+    },
+    "css-what": "^8.1.0",
+    "readdir-glob": {
+      "minimatch": "^11.0.21"
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lucide/svelte": "^1.94.0",
+    "@tauri-apps/api": "^2.13.0",
+    "bits-ui": "^2.24.1",
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.2",
+    "marked-shiki": "^1.2.1",
+    "parse5": "^8.1.1",
+    "shiki": "^4.6.1"
+  }
+}

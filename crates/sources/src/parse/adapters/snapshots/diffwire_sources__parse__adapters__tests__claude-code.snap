@@ -1,0 +1,6 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: output
+---
+486557951 | 2.1.352 | 2026-12-17T18:35:15Z | v2.1.352
+## What's changed

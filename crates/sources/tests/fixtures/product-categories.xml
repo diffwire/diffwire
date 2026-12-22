@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0">
+    <channel>
+        <title><![CDATA[OpenAI Release Notes]]></title>
+        <description><![CDATA[A shortened feed with invented entries]]></description>
+        <link>https://openai.com/products/release-notes</link>
+        <generator>OpenAI</generator>
+        <lastBuildDate>Sun, 20 Dec 2026 17:01:43 GMT</lastBuildDate>
+        <atom:link href="https://openai.com/products/release-notes/rss.xml" rel="self" type="application/rss+xml"/>
+        <item>
+            <title><![CDATA[A pencil case for small notebooks]]></title>
+            <description><![CDATA[<p>You can now keep three pencils, a rubber, or a short ruler in the new case for small notebooks. The case has a loop for a pen. You’ll need a notebook with a cloth spine. Large notebooks aren’t supported.</p>]]></description>
+            <link>https://openai.com/products/release-notes#CL-20261217-CHAT-680</link>
+            <guid isPermaLink="false">https://openai.com/products/release-notes#CL-20261217-CHAT-680</guid>
+            <category><![CDATA[chatgpt]]></category>
+            <pubDate>Thu, 17 Dec 2026 00:00:00 GMT</pubDate>
+        </item><item>
+            <title><![CDATA[Old stamp machine retired]]></title>
+            <description><![CDATA[<p>The old stamp machine was switched off. It no longer prints or posts. Use GET /v1/stamps to find stamps you already own. Each one stays valid until its colour fades.</p>]]></description>
+            <link>https://openai.com/products/release-notes#CL-20261215-APIP-676</link>
+            <guid isPermaLink="false">https://openai.com/products/release-notes#CL-20261215-APIP-676</guid>
+            <category><![CDATA[api_platform]]></category>
+            <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+        </item></channel></rss>

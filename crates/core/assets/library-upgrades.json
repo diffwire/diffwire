@@ -1,0 +1,4 @@
+{
+  "replacements": { "cursor": "grok-build", "grok-build": "grok-build", "grok-build-desktop": "grok-build" },
+  "renames": ["cline"]
+}

@@ -1,0 +1,259 @@
+name: Release
+
+# A v* tag builds, signs and publishes to the public releases repo.
+# A manual run is a dry run: it builds and uploads workflow artifacts only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASES_REPO: diffwire/releases
+  BUNDLE: target/release/bundle/nsis
+  PUBLISH: ${{ github.event_name == 'push' }}
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  # A tag can point at any commit, so test the one being released.
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  # Runs every dependency's build script, so it never sees a secret.
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # The stable branch has no version tags: pinned to its head, toolchain named explicitly.
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      # No Rust cache: nothing left behind by an earlier run can end up in a release.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 26
+
+      - name: Check the tag matches the Cargo version
+        if: env.PUBLISH == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: cargo run --locked -q -p diffwire-release -- check-tag $env:TAG
+
+      - run: npm ci --ignore-scripts
+        working-directory: ui
+
+      - name: Build the installer
+        id: build
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm --prefix ui run tauri -- build -- --locked
+          $installers = @(Get-ChildItem "$env:BUNDLE/*-setup.exe")
+          if ($installers.Count -ne 1) {
+            throw "Expected one installer in $env:BUNDLE, found $($installers.Count)."
+          }
+          "version=$(cargo run --locked -q -p diffwire-release -- version)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-unsigned
+          path: ${{ env.BUNDLE }}/*-setup.exe
+          if-no-files-found: error
+          overwrite: true # by a re-run
+
+  # The only job with the key. It builds nothing and runs nothing from this repository: the
+  # signer is Tauri's own release, pinned by hash. The release environment holds the secrets,
+  # only admits main and v* tags, and waits for a maintainer's approval.
+  sign:
+    needs: [test, build]
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # Keep the version in step with @tauri-apps/cli in ui/package-lock.json. The hash is the
+      # "digest" of cargo-tauri-x86_64-pc-windows-msvc.zip in Tauri's GitHub release.
+      SIGNER_VERSION: 2.13.1
+      SIGNER_SHA256: b4ecddd30c3150e0c9ca829a2b65d8c56e03adfb94bb9bb2437cafb2c0b32f3c
+    steps:
+      # Only for the version number.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: Cargo.toml
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-unsigned
+          path: ${{ env.BUNDLE }}
+
+      # The build job ran other people's code, so its version and files are only claims.
+      - name: Check what is being signed
+        id: check
+        env:
+          BUILT: ${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $cargo = Get-Content Cargo.toml -Raw
+          if ($cargo -notmatch '(?m)^\[workspace\.package\]\r?\n(?:(?!\[).*\n)*?version = "([0-9A-Za-z.+-]+)"') {
+            throw 'Cargo.toml has no [workspace.package] version.'
+          }
+          $version = $Matches[1]
+          if ($env:BUILT -cne $version) {
+            throw "The build says it is version $env:BUILT, but Cargo.toml says $version."
+          }
+          if ($env:PUBLISH -eq 'true' -and $env:TAG -cne "v$version") {
+            throw "The tag is $env:TAG, but Cargo.toml says $version."
+          }
+          $files = @(Get-ChildItem $env:BUNDLE -Recurse -File)
+          $expected = "Diffwire_${version}_x64-setup.exe"
+          if ($files.Count -ne 1 -or $files[0].Name -cne $expected) {
+            throw "Expected only $expected, found: $($files.Name -join ', ')."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "installer=$($files[0].FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Download the signer
+        working-directory: ${{ runner.temp }}
+        run: |
+          $url = "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v$env:SIGNER_VERSION/cargo-tauri-x86_64-pc-windows-msvc.zip"
+          Invoke-WebRequest $url -OutFile signer.zip
+          $hash = (Get-FileHash signer.zip -Algorithm SHA256).Hash
+          if ($hash -ne $env:SIGNER_SHA256) { throw "The signer has the wrong hash: $hash." }
+          Expand-Archive signer.zip signer
+
+      - name: Sign the installer for the updater
+        working-directory: ${{ runner.temp }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ steps.check.outputs.version }}
+          INSTALLER: ${{ steps.check.outputs.installer }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./signer/cargo-tauri.exe signer sign --app-version $env:VERSION $env:INSTALLER
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-signature
+          path: ${{ env.BUNDLE }}/*-setup.exe.sig
+          if-no-files-found: error
+          overwrite: true # by a re-run
+
+  manifest:
+    needs: [build, sign]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # The stable branch has no version tags: pinned to its head, toolchain named explicitly.
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-unsigned
+          path: ${{ env.BUNDLE }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer-signature
+          path: ${{ env.BUNDLE }}
+
+      # Verifies the signature against the app's updater key before writing the manifest.
+      - name: Write latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          # gh writes UTF-8, which PowerShell would otherwise read in the console's code page.
+          [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+          # Release notes come from the annotated tag message; dry runs use the default.
+          $notes = "$env:RUNNER_TEMP/tag-notes.md"
+          Set-Content $notes ''
+          if ($env:PUBLISH -eq 'true') {
+            $git = "repos/$env:GITHUB_REPOSITORY/git"
+            $type, $sha = (gh api "$git/ref/tags/$env:TAG" --jq '.object.type + " " + .object.sha') -split ' '
+            if ($type -eq 'tag') { gh api "$git/tags/$sha" --jq .message | Set-Content $notes }
+          }
+          $installer = (Get-Item "$env:BUNDLE/*-setup.exe").FullName
+          cargo run --locked -q -p diffwire-release -- manifest $installer $env:RELEASES_REPO $notes "$env:BUNDLE/latest.json"
+          Get-Content "$env:BUNDLE/latest.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diffwire-windows-${{ github.sha }}
+          path: |
+            ${{ env.BUNDLE }}/*-setup.exe
+            ${{ env.BUNDLE }}/*-setup.exe.sig
+            ${{ env.BUNDLE }}/latest.json
+          if-no-files-found: error
+          overwrite: true # by a re-run
+
+  # Uses the publishing token, so it builds nothing, checks nothing out and runs nothing from
+  # the artifact. The script below is all that can reach the token, besides GitHub's own tools.
+  publish:
+    if: github.event_name == 'push'
+    needs: manifest
+    environment: release
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: diffwire-windows-${{ github.sha }}
+          path: ${{ env.BUNDLE }}
+
+      # Publishes one complete release, or nothing. gh uploads to a draft and publishes it
+      # last, so latest.json only goes live with its installer.
+      - name: Publish to ${{ env.RELEASES_REPO }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if (-not $env:GH_TOKEN) {
+            Write-Output "::error title=RELEASES_TOKEN is missing::Add it to the release environment (see docs/releasing.md), then re-run this job."
+            exit 1
+          }
+          $PSNativeCommandUseErrorActionPreference = $true
+          $manifest = Get-Content "$env:BUNDLE/latest.json" -Raw | ConvertFrom-Json
+          $notes = "$env:RUNNER_TEMP/release-notes.md"
+          Set-Content $notes $manifest.notes
+          $assets = (Get-Item "$env:BUNDLE/*-setup.exe", "$env:BUNDLE/*-setup.exe.sig", "$env:BUNDLE/latest.json").FullName
+
+          $releases = gh api --paginate "repos/$env:RELEASES_REPO/releases?per_page=100" --jq '.[] | [.id, .draft, .tag_name] | @tsv'
+          foreach ($line in $releases) {
+            $id, $draft, $name = $line -split "`t"
+            if ($name -cne $env:TAG) { continue }
+            if ($draft -ne 'true') {
+              throw "$env:TAG is already published in $env:RELEASES_REPO. Installed apps may have it, so release a new version instead."
+            }
+            # An earlier run was cut short. Its draft may be missing files.
+            Write-Output "Deleting unfinished draft $id for $env:TAG"
+            gh api --method DELETE "repos/$env:RELEASES_REPO/releases/$id"
+          }
+
+          # A prerelease tag (v0.2.0-rc.1) is never marked latest, so installed apps skip it.
+          $prerelease = $env:TAG.Contains('-')
+          gh release create $env:TAG --repo $env:RELEASES_REPO "--prerelease=$prerelease" "--latest=$(-not $prerelease)" `
+            --title "Diffwire $($manifest.version)" --notes-file $notes @assets

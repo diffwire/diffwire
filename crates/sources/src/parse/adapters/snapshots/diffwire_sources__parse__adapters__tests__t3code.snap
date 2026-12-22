@@ -1,0 +1,6 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: output
+---
+486902556 | 0.1.17-nightly.20261217.6386 | 2026-12-17T19:22:05Z | T3 Code Nightly 0.1.17-nightly.20261217.6386 (180b54c5c5e6)
+**v0.1.17-nightly.20261217.6386** · 123 changes from 27 contributors

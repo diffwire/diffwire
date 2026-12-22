@@ -1,0 +1,35 @@
+# Rust
+/target/
+**/target/
+
+# Node / frontend
+node_modules/
+dist/
+.svelte-kit/
+.vite/
+
+# Tauri
+crates/app/gen/
+
+# Local secrets and env
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+.npmrc
+
+# Local data
+*.sqlite*
+*.db
+*.db-*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+/tools/

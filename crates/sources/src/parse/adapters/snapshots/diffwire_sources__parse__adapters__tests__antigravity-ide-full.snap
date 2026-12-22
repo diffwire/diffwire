@@ -1,0 +1,22 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: body
+---
+### Theme packs, a ruler in the margin, and steadier bookmarks
+
+This sample note describes an **Export Theme Pack** command and a `Ctrl+Enter` / `Cmd+Enter` shortcut for the imaginary bookmark list.
+
+#### Improvements
+
+*   Export Theme Pack: Added an **Antigravity: Export Theme Pack** command that writes the current colours to a file.
+*   Margin Ruler: Added a ruler beside the page that counts lines in tens.
+*   Bookmark Shortcut: Added a setting to save a bookmark with `Ctrl+Enter` / `Cmd+Enter` so `Enter` only opens it.
+*   Paper Sizes: Added square and postcard sizes to the print window.
+*   Folder Colours: Added a colour for each folder in the sidebar.
+*   Clock Format: Updated the status bar clock to follow the system's 24-hour setting.
+
+#### Fixes
+
+*   Bookmark Order: Fixed **Sort Bookmarks** putting the newest one last.
+*   Colour Preview Contrast: Fixed pale colours being hard to see in the preview.
+*   Page Turning: Fixed the last page appearing twice when turning quickly.

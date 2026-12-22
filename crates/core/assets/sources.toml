@@ -1,0 +1,609 @@
+# Built-in source library. Sources enter SQLite via first-run onboarding or "Add from library".
+# Categories are created on demand when the first source needing them is added.
+
+[[categories]]
+id = "ai"
+label = "AI"
+sort_order = 10
+followed = true
+
+[[categories]]
+id = "ai-coding-tools"
+label = "Coding tools"
+parent = "ai"
+sort_order = 20
+followed = true
+
+[[categories]]
+id = "ai-assistants"
+label = "Assistants"
+parent = "ai"
+sort_order = 30
+followed = true
+
+[[categories]]
+id = "ai-models"
+label = "Models"
+parent = "ai"
+sort_order = 40
+followed = true
+
+[[categories]]
+id = "ai-local"
+label = "Local AI"
+parent = "ai"
+sort_order = 50
+followed = true
+
+[[categories]]
+id = "developer-tools"
+label = "Developer tools"
+sort_order = 60
+followed = true
+
+[[categories]]
+id = "browsers"
+label = "Browsers"
+sort_order = 70
+followed = true
+
+# --- AI > Coding tools ---
+
+[[sources]]
+id = "claude-code"
+name = "Claude Code"
+vendor = "Anthropic"
+official = true
+starter = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "anthropics/claude-code"
+official_web_url = "https://github.com/anthropics/claude-code/releases"
+
+[[sources]]
+id = "codex"
+name = "Codex"
+vendor = "OpenAI"
+official = true
+starter = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "html_scraper"
+url = "https://developers.openai.com/codex/changelog"
+official_web_url = "https://developers.openai.com/codex/changelog"
+[sources.selectors]
+entry = 'li[data-product="codex"][id]'
+title = "h3"
+date = "time"
+body = "[data-release-body], article.prose-content:not([id])"
+
+[[sources]]
+id = "grok-build"
+name = "Grok Build"
+vendor = "xAI"
+official = true
+starter = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "html_scraper"
+url = "https://grok.com/product/build/changelog"
+official_web_url = "https://grok.com/product/build/changelog"
+[sources.selectors]
+entry = 'article[id]:has(a[data-track="changelog.build.release-anchor"])'
+title = "h3 a"
+body = "article > div"
+date = "time"
+link = 'a[href^="#"]'
+
+[[sources]]
+id = "github-copilot-cli"
+name = "GitHub Copilot CLI"
+vendor = "GitHub"
+official = true
+starter = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "github/copilot-cli"
+official_web_url = "https://github.com/github/copilot-cli/releases"
+
+[[sources]]
+id = "zed"
+name = "Zed"
+vendor = "Zed Industries"
+official = true
+starter = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "rss_atom"
+url = "https://zed.dev/stable-releases.rss"
+official_web_url = "https://zed.dev/releases/stable"
+
+[[sources]]
+id = "opencode"
+name = "OpenCode"
+vendor = "Anomaly"
+official = true
+starter = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "anomalyco/opencode"
+official_web_url = "https://github.com/anomalyco/opencode/releases"
+
+[[sources]]
+id = "antigravity-ide"
+name = "Antigravity IDE"
+vendor = "Google"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "html_scraper"
+url = "https://antigravity.google/docs/changelog/"
+official_web_url = "https://antigravity.google/releases"
+[sources.selectors]
+entry = 'article[id^="rel-ide-"]'
+title = ".rn-headline"
+body = ".rn-card"
+version = ".rn-version-tag"
+date = "time"
+link = ".rn-version-tag"
+
+[[sources]]
+id = "antigravity-cli"
+name = "Antigravity CLI"
+vendor = "Google"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "google-antigravity/antigravity-cli"
+official_web_url = "https://github.com/google-antigravity/antigravity-cli/releases"
+
+[[sources]]
+id = "t3code"
+name = "T3 Code"
+vendor = "Ping Labs"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "pingdotgg/t3code"
+official_web_url = "https://github.com/pingdotgg/t3code/releases"
+[sources.product_filter]
+exclude_keywords = ["android-"]
+
+[[sources]]
+id = "orca"
+name = "Orca"
+vendor = "Stably AI"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "stablyai/orca"
+official_web_url = "https://orca.dev/changelog"
+[sources.product_filter]
+tag_regex = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)$'
+
+[[sources]]
+id = "windsurf"
+name = "Windsurf / Devin Desktop"
+vendor = "Cognition"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "html_scraper"
+url = "https://docs.devin.ai/desktop/changelog"
+official_web_url = "https://docs.devin.ai/desktop/changelog"
+[sources.selectors]
+entry = "div.update-container[id]"
+title = '[data-component-part="update-label"]'
+version = '[data-component-part="update-label"]'
+date = '[data-component-part="update-description"]'
+body = '[data-component-part="update-content"]'
+link = "a.anchor-link"
+
+[[sources]]
+id = "gemini-cli"
+name = "Gemini CLI"
+vendor = "Google"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "google-gemini/gemini-cli"
+official_web_url = "https://github.com/google-gemini/gemini-cli/releases"
+
+[[sources]]
+id = "cline"
+name = "Cline Extension"
+vendor = "Cline Bot Inc."
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "cline/cline"
+official_web_url = "https://github.com/cline/cline/releases"
+[sources.product_filter]
+tag_regex = '^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)$'
+
+[[sources]]
+id = "cline-desktop"
+name = "Cline Desktop"
+vendor = "Cline Bot Inc."
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "cline/cline"
+official_web_url = "https://github.com/cline/cline/releases"
+[sources.product_filter]
+tag_regex = '^desktop-v(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)$'
+
+[[sources]]
+id = "cline-cli"
+name = "Cline CLI"
+vendor = "Cline Bot Inc."
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "cline/cline"
+official_web_url = "https://github.com/cline/cline/releases"
+[sources.product_filter]
+tag_regex = '^cli-v(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?)$'
+
+[[sources]]
+id = "kilo-code"
+name = "Kilo Code"
+vendor = "Kilo Org"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "github_releases"
+repo = "Kilo-Org/kilocode"
+official_web_url = "https://github.com/Kilo-Org/kilocode/releases"
+[sources.product_filter]
+exclude_keywords = ["jetbrains/"]
+
+[[sources]]
+id = "github-copilot"
+name = "GitHub Copilot"
+vendor = "GitHub"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "rss_atom"
+url = "https://blog.github.com/changelog/feed/"
+official_web_url = "https://blog.github.com/changelog/?label=copilot"
+[sources.product_filter]
+feed_category = "Copilot"
+
+[[sources]]
+id = "devin"
+name = "Devin"
+vendor = "Cognition"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "rss_atom"
+url = "https://docs.devin.ai/release-notes/overview/rss.xml"
+official_web_url = "https://docs.devin.ai/release-notes/overview"
+
+[[sources]]
+id = "devin-cli"
+name = "Devin CLI"
+vendor = "Cognition"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "rss_atom"
+url = "https://docs.devin.ai/cli/changelog/stable/rss.xml"
+official_web_url = "https://docs.devin.ai/cli/changelog/stable"
+
+[[sources]]
+id = "amp"
+name = "Amp"
+vendor = "Sourcegraph"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "rss_atom"
+url = "https://ampcode.com/news.rss"
+official_web_url = "https://ampcode.com/news"
+
+[[sources]]
+id = "junie"
+name = "Junie"
+vendor = "JetBrains"
+official = true
+categories = ["ai-coding-tools"]
+followed = true
+adapter = "html_scraper"
+url = "https://junie.jetbrains.com/whats-new"
+official_web_url = "https://junie.jetbrains.com/whats-new"
+[sources.selectors]
+entry = "div.flex.flex-col.gap-8"
+title = "h3"
+version = "h3"
+date = "p"
+body = "ul"
+
+# --- AI > Assistants ---
+
+[[sources]]
+id = "chatgpt"
+name = "ChatGPT"
+vendor = "OpenAI"
+official = true
+starter = true
+categories = ["ai-assistants"]
+followed = true
+adapter = "rss_atom"
+url = "https://openai.com/products/release-notes/rss.xml"
+official_web_url = "https://chatgpt.com/changelog"
+[sources.product_filter]
+feed_category = "chatgpt"
+include_keywords = ["ChatGPT"]
+exclude_keywords = ["Codex", "API"]
+
+[[sources]]
+id = "claude"
+product_filter.group_daily = true
+name = "Claude"
+vendor = "Anthropic"
+official = true
+starter = true
+categories = ["ai-assistants"]
+followed = true
+adapter = "html_scraper"
+url = "https://claude.com/changelog"
+official_web_url = "https://claude.com/changelog"
+[sources.selectors]
+entry = "article[data-post]"
+title = "h2 a"
+date = '[class*="postDate"]'
+body = '[class*="summary"]'
+link = "h2 a"
+
+[[sources]]
+id = "grok-bot"
+name = "Grok Bot"
+vendor = "xAI"
+official = true
+categories = ["ai-assistants"]
+followed = true
+adapter = "html_scraper"
+url = "https://grok.com/product/bot/changelog"
+official_web_url = "https://grok.com/product/bot/changelog"
+[sources.selectors]
+entry = "article[id]"
+title = "h3"
+body = "article > div"
+date = "time"
+link = 'a[href^="#"]'
+
+[[sources]]
+id = "gemini-app"
+name = "Gemini"
+vendor = "Google"
+official = true
+categories = ["ai-assistants"]
+followed = true
+adapter = "html_scraper"
+url = "https://gemini.google/release-notes/"
+official_web_url = "https://gemini.google/release-notes/"
+[sources.selectors]
+entry = 'div[class*="_releaseNoteCard_"]'
+title = "h2"
+date = "h2"
+body = 'div[class*="_features_"]'
+
+[[sources]]
+id = "microsoft-copilot"
+name = "Microsoft 365 Copilot"
+vendor = "Microsoft"
+official = true
+categories = ["ai-assistants"]
+followed = true
+adapter = "html_scraper"
+url = "https://learn.microsoft.com/en-us/copilot/improve/release-notes"
+official_web_url = "https://learn.microsoft.com/en-us/copilot/improve/release-notes"
+[sources.selectors]
+entry = "#tabpanel_1_all"
+split_heading = "h2"
+title = "h2"
+date = "h2"
+
+# --- AI > Models ---
+
+[[sources]]
+id = "anthropic-api"
+product_filter.group_daily = true
+name = "Anthropic API & Models"
+vendor = "Anthropic"
+official = true
+starter = true
+categories = ["ai-models"]
+followed = true
+adapter = "rss_atom"
+url = "https://platform.claude.com/docs/en/release-notes/feed.xml"
+official_web_url = "https://platform.claude.com/docs/en/release-notes/overview"
+
+[[sources]]
+id = "openai-api"
+name = "OpenAI API & Models"
+vendor = "OpenAI"
+official = true
+starter = true
+categories = ["ai-models"]
+followed = true
+adapter = "rss_atom"
+url = "https://openai.com/products/release-notes/rss.xml"
+official_web_url = "https://developers.openai.com/api/docs/changelog"
+[sources.product_filter]
+feed_category = "api_platform"
+
+[[sources]]
+id = "qwen"
+name = "Qwen"
+vendor = "Alibaba / Qwen"
+official = true
+starter = true
+categories = ["ai-models"]
+followed = true
+adapter = "rss_atom"
+url = "https://qwen.ai/research/rss"
+official_web_url = "https://qwen.ai/research"
+
+[[sources]]
+id = "google-gemini-api"
+name = "Google Gemini API"
+vendor = "Google"
+official = true
+categories = ["ai-models"]
+followed = true
+adapter = "github_changelog"
+url = "https://aistudio.google.com/docs/changelog.md"
+official_web_url = "https://aistudio.google.com/docs/changelog"
+
+[[sources]]
+id = "deepseek"
+name = "DeepSeek"
+vendor = "DeepSeek"
+official = true
+categories = ["ai-models"]
+followed = true
+adapter = "html_scraper"
+url = "https://api-docs.deepseek.com/updates/"
+official_web_url = "https://api-docs.deepseek.com/updates/"
+[sources.selectors]
+entry = "article"
+split_heading = "h2"
+title = "h2"
+date = "h2"
+
+[[sources]]
+id = "xai-api"
+name = "xAI API & Models"
+vendor = "xAI"
+official = true
+categories = ["ai-models"]
+followed = true
+adapter = "html_scraper"
+url = "https://docs.grok.com/developers/release-notes"
+official_web_url = "https://docs.grok.com/developers/release-notes"
+[sources.selectors]
+entry = "main div.grid"
+split_heading = "h3[id]"
+title = "h3[id]"
+date = "div.text-fg-muted"
+
+# --- AI > Local AI ---
+
+[[sources]]
+id = "ollama"
+name = "Ollama"
+vendor = "Ollama"
+official = true
+starter = true
+categories = ["ai-local"]
+followed = true
+adapter = "github_releases"
+repo = "ollama/ollama"
+official_web_url = "https://github.com/ollama/ollama/releases"
+
+[[sources]]
+id = "lm-studio"
+name = "LM Studio"
+vendor = "LM Studio"
+official = true
+starter = true
+categories = ["ai-local"]
+followed = true
+adapter = "html_scraper"
+url = "https://lmstudio.ai/changelog/lmstudio"
+official_web_url = "https://lmstudio.ai/changelog/lmstudio"
+[sources.selectors]
+entry = "article"
+title = "h2"
+version = "h2"
+body = ".markdown-body"
+date = "div.grid > div:last-child"
+link = "a[href^='/changelog/lmstudio/']"
+
+# --- Developer tools ---
+
+[[sources]]
+id = "vscode"
+name = "VS Code"
+vendor = "Microsoft"
+official = true
+categories = ["developer-tools"]
+followed = true
+adapter = "rss_atom"
+url = "https://code.visualstudio.com/feed.xml"
+official_web_url = "https://code.visualstudio.com/updates"
+[sources.product_filter]
+heading_regex = "^Visual Studio Code \\d"
+exclude_keywords = ["(Insiders)"]
+[sources.product_filter.article_expansion]
+link_regex = "^/updates/v[0-9]+_[0-9]+$"
+teaser_text = "Read the full article"
+container_selector = "main.docs-main-content, .release-notes .body"
+skip_selector = "h1, .release-metadata, .release-downloads, .release-update-guidance, nav, script, style, button"
+skip_prefixes = [
+  "Follow us on ",
+  "Release date:",
+  "Happy Coding!",
+  "VS Code is rolling out gradually",
+  "To try new features as soon as possible, download",
+  "Already installed? Use Check for Updates",
+]
+stop_prefixes = ["We really appreciate people trying", "We appreciate people trying"]
+intro_prefix = "Welcome to the "
+
+[[sources]]
+id = "chrome"
+name = "Chrome"
+vendor = "Google"
+official = true
+categories = ["browsers"]
+followed = true
+adapter = "rss_atom"
+url = "https://feeds.feedburner.com/GoogleChromeReleases"
+official_web_url = "https://chromereleases.googleblog.com/"
+[sources.product_filter]
+heading_regex = "^Stable Channel Update for Desktop"
+[sources.product_filter.security_bulletin]
+heading = "Security Fixes and Rewards"
+stop_prefixes = [
+  "We would also like to thank",
+  "Many of our security bugs",
+  "Interested in switching release channels",
+]
+skip_prefixes = ["Note: Access to bug details"]
+
+[[sources]]
+id = "nodejs"
+name = "Node.js"
+vendor = "OpenJS Foundation"
+official = true
+categories = ["developer-tools"]
+followed = true
+adapter = "github_releases"
+repo = "nodejs/node"
+official_web_url = "https://github.com/nodejs/node/releases"
+
+[[sources]]
+id = "rust"
+name = "Rust"
+vendor = "Rust Project"
+official = true
+categories = ["developer-tools"]
+followed = true
+adapter = "github_releases"
+repo = "rust-lang/rust"
+official_web_url = "https://github.com/rust-lang/rust/releases"

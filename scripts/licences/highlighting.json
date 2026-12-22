@@ -1,0 +1,28 @@
+{
+  "about": "Where the code highlighting in Shiki's packages comes from, which they don't say. For each grammar and theme: the project it was made in and that project's licence, as of the version Shiki copied. When Shiki is updated, scripts/notices.mjs asks for this to be checked again: look the grammars up in the tm-grammars and tm-themes packages of that Shiki version (`source`), and for those from VS Code in the cgmanifest.json beside them.",
+  "shiki": "4.6.1",
+  "projects": {
+    "microsoft/vscode": { "commit": "210541906e5a96ab39f9c753f921b1bd35f4138b", "license": "MIT", "text": "vscode.txt" },
+    "microsoft/TypeScript-TmLanguage": { "commit": "48f608692aa6d6ad7bd65b478187906c798234a8", "license": "MIT", "text": "typescript-tmlanguage.txt" },
+    "textmate/javascript.tmbundle": { "commit": "fccf0af0c95430a42e1bf98f0c7a4723a53283e7", "license": "TextMate Bundle License", "text": "textmate-bundle.txt" },
+    "MagicStack/MagicPython": { "commit": "7d0f2b22a5ad8fccbd7341bc7b7a715169283044", "license": "MIT", "text": "magicpython.txt" },
+    "jeff-hykin/better-shell-syntax": { "commit": "35020b0bd79a90d3b262b4c13a8bb0b33adc1f45", "license": "MIT", "text": "better-shell-syntax.txt" },
+    "dustypomerleau/rust-syntax": { "commit": "ca34cf382a7b250144f2ccb99ff9af96912c79f2", "license": "MIT", "text": "rust-syntax.txt" },
+    "microsoft/vscode-JSON.tmLanguage": { "commit": "9bd83f1c252b375e957203f21793316203f61f70", "license": "MIT", "text": "json-tmlanguage.txt" },
+    "PowerShell/EditorSyntax": { "commit": "23eed76d483c887a1608609e9dd57e09666411cc", "license": "MIT", "text": "editorsyntax.txt" },
+    "textmate/yaml.tmbundle": { "commit": "e54ceae3b719506dba7e481a77cea4a8b576ae46", "license": "TextMate Bundle License", "text": "textmate-bundle.txt" },
+    "primer/github-vscode-theme": { "commit": "f7a67d67fc2302a0ec36ddfb7bdd57142f4575e8", "license": "MIT", "text": "github-vscode-theme.txt" }
+  },
+  "files": {
+    "langs/javascript": ["microsoft/vscode", "microsoft/TypeScript-TmLanguage", "textmate/javascript.tmbundle"],
+    "langs/typescript": ["microsoft/vscode", "microsoft/TypeScript-TmLanguage"],
+    "langs/python": ["microsoft/vscode", "MagicStack/MagicPython"],
+    "langs/shellscript": ["microsoft/vscode", "jeff-hykin/better-shell-syntax"],
+    "langs/rust": ["microsoft/vscode", "dustypomerleau/rust-syntax"],
+    "langs/json": ["microsoft/vscode", "microsoft/vscode-JSON.tmLanguage"],
+    "langs/powershell": ["microsoft/vscode", "PowerShell/EditorSyntax"],
+    "langs/yaml": ["textmate/yaml.tmbundle"],
+    "themes/github-dark": ["primer/github-vscode-theme"],
+    "themes/github-light": ["primer/github-vscode-theme"]
+  }
+}

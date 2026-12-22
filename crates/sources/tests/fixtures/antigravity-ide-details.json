@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "product": "ide",
+  "releases": {
+    "2.10.0": {
+      "Improvements": [
+        "Export Theme Pack: Added an <strong>Antigravity: Export Theme Pack</strong> command that writes the current colours to a file.",
+        "Margin Ruler: Added a ruler beside the page that counts lines in tens.",
+        "Bookmark Shortcut: Added a setting to save a bookmark with <code>Ctrl+Enter</code> / <code>Cmd+Enter</code> so <code>Enter</code> only opens it.",
+        "Paper Sizes: Added square and postcard sizes to the print window.",
+        "Folder Colours: Added a colour for each folder in the sidebar.",
+        "Clock Format: Updated the status bar clock to follow the system's 24-hour setting."
+      ],
+      "Fixes": [
+        "Bookmark Order: Fixed <strong>Sort Bookmarks</strong> putting the newest one last.",
+        "Colour Preview Contrast: Fixed pale colours being hard to see in the preview.",
+        "Page Turning: Fixed the last page appearing twice when turning quickly."
+      ]
+    }
+  }
+}

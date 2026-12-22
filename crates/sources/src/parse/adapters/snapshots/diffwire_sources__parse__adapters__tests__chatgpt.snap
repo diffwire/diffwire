@@ -1,0 +1,6 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: output
+---
+https://openai.com/products/release-notes#CL-20261216-CHAT-679 |  | 2026-12-16T00:00:00Z | Choose more than one paper size for a notebook
+Notebook owners can pick several paper sizes for one notebook (A4, A5, and square). The choice appears in the imaginary Stationery Console. Owners can set one size for new pages and another for covers, and can keep an old size while they try a new one. Readers see each page in the size it was written in.

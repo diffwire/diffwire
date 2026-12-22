@@ -1,0 +1,220 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { flushSync, mount, tick, unmount } from "svelte";
+import App from "./App.svelte";
+import { all, library as lib } from "./lib/state.svelte";
+import { commands } from "./lib/bindings";
+
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ isMaximized: async () => false }),
+}));
+
+let component: Record<string, unknown>;
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(lib, "start").mockResolvedValue();
+  vi.spyOn(lib, "refresh").mockResolvedValue(null);
+  vi.spyOn(commands, "feed").mockResolvedValue({
+    status: "ok",
+    data: { rows: [], next: null, bound: { filter: all, ceiling: "0" }, total: 0, unread: 0 },
+  });
+  lib.filter = all;
+  component = mount(App, { target: document.body });
+  flushSync();
+});
+afterEach(async () => {
+  lib.modal = null;
+  lib.saving = 0;
+  lib.filter = all;
+  // Dialogs finish closing on a timer.
+  await vi.runOnlyPendingTimersAsync();
+  await unmount(component);
+  document.body.innerHTML = "";
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const press = (init: KeyboardEventInit) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  (document.activeElement ?? document.body).dispatchEvent(event);
+  return event;
+};
+
+it("keeps the space between two search words typed slowly", async () => {
+  const input = document.querySelector<HTMLInputElement>(".search input")!;
+  input.value = "memory ";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await vi.advanceTimersByTimeAsync(200);
+  expect(lib.filter.search).toBe("memory");
+  expect(input.value).toBe("memory ");
+  lib.filter = all;
+  await tick();
+  expect(input.value).toBe("");
+});
+
+it("opens links on a left or middle click only", () => {
+  const open = vi.spyOn(lib, "open").mockReturnValue();
+  const link = document.createElement("a");
+  link.href = "https://example.org/";
+  document.body.append(link);
+  const click = (type: string, button: number) =>
+    link.dispatchEvent(new MouseEvent(type, { button, bubbles: true, cancelable: true }));
+  click("auxclick", 2);
+  expect(open).not.toHaveBeenCalled();
+  click("auxclick", 1);
+  click("click", 0);
+  expect(open).toHaveBeenCalledTimes(2);
+});
+
+it("confirms links in a Custom note until its Official text is on screen", async () => {
+  const at = "2026-12-19T12:00:00Z";
+  const note = (official: boolean, hash: string, body: string) => ({
+    id: "note",
+    official,
+    first_seen_at: at,
+    read_at: at,
+    release: {
+      source_id: "codex",
+      external_id: "note",
+      version: null,
+      channel: "stable" as const,
+      title: "Note",
+      published_at: at,
+      published_at_estimated: false,
+      published_time_known: true,
+      fetched_at: at,
+      url: "https://example.org/note",
+      body_markdown: body,
+      body_plain: body,
+      content_hash: hash,
+    },
+    tidy: {
+      title: "Note",
+      sections: [],
+      footer_markdown: body,
+      credits_markdown: null,
+      contributor_count: 0,
+      partial_changes: null,
+      has_changes: false,
+    },
+  });
+  const load = vi.spyOn(commands, "getRelease").mockResolvedValue({
+    status: "ok",
+    data: note(false, "custom", "[Read more](https://custom.example/)"),
+  });
+  const openLink = vi.spyOn(lib, "openNoteLink").mockReturnValue();
+  lib.catalog = {
+    categories: [],
+    sources: [
+      {
+        id: "codex",
+        name: "Codex",
+        vendor: "OpenAI",
+        official: true,
+        official_web_url: "https://example.org/",
+        followed: true,
+        categories: [],
+        adapter: "html_scraper",
+        url: "https://example.org/",
+        repo: null,
+        selectors: null,
+        product_filter: null,
+        refresh_minutes: null,
+      },
+    ],
+  };
+  const { release } = note(false, "custom", "");
+  lib.feed.page = {
+    rows: [
+      {
+        id: "note",
+        source_id: release.source_id,
+        external_id: release.external_id,
+        version: null,
+        channel: release.channel,
+        title: "Note",
+        display_title: "Note",
+        published_at: at,
+        published_at_estimated: false,
+        published_time_known: true,
+        official: false,
+        first_seen_at: at,
+        fetched_at: at,
+        read_at: at,
+        excerpt: "",
+      },
+    ],
+    next: null,
+    bound: { filter: all, ceiling: "1" },
+    total: 1,
+    unread: 0,
+  };
+  lib.feed.select("note");
+  const click = (link = "a") =>
+    document
+      .querySelector(`article .prose ${link}`)!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  try {
+    await vi.advanceTimersByTimeAsync(50);
+    let reply!: () => void;
+    load.mockReturnValue(
+      new Promise((resolve) => {
+        reply = () =>
+          resolve({
+            status: "ok",
+            data: note(true, "official", "[Read more](https://official.example/) ![github.com](https://img.example/a.png)"),
+          });
+      }),
+    );
+    Object.assign(lib.feed.rows[0], { official: true, fetched_at: "2026-12-19T13:00:00Z" });
+    await vi.advanceTimersByTimeAsync(50);
+    click();
+    expect(openLink).toHaveBeenLastCalledWith("https://custom.example/", false, "Read more");
+    reply();
+    await vi.advanceTimersByTimeAsync(50);
+    click();
+    expect(openLink).toHaveBeenLastCalledWith("https://official.example/", true, "Read more");
+    // Only the description is checked against the address, not the website shown beside it.
+    click("a.media svg");
+    expect(openLink).toHaveBeenLastCalledWith("https://img.example/a.png", true, "github.com");
+  } finally {
+    lib.feed.select(undefined);
+    lib.feed.page = undefined;
+    lib.catalog = { categories: [], sources: [] };
+  }
+});
+
+it("refreshes instead of reloading, and never reloads behind a dialog", async () => {
+  expect(press({ key: "F5" }).defaultPrevented).toBe(true);
+  expect(lib.refresh).toHaveBeenCalledOnce();
+  lib.modal = "settings";
+  await tick();
+  expect(press({ key: "r", ctrlKey: true }).defaultPrevented).toBe(true);
+  expect(lib.refresh).toHaveBeenCalledOnce();
+});
+
+it("keeps Settings open while a save is waiting", async () => {
+  lib.modal = "settings";
+  lib.saving = 1;
+  await vi.advanceTimersByTimeAsync(50);
+  const dialog = () => document.querySelector(".dialog.settings[data-state=open]");
+  expect(dialog()).toBeTruthy();
+  press({ key: "Escape" });
+  await vi.advanceTimersByTimeAsync(50);
+  expect(dialog()).toBeTruthy();
+  expect(lib.modal).toBe("settings");
+  lib.saving = 0;
+  press({ key: "Escape" });
+  await vi.advanceTimersByTimeAsync(50);
+  expect(dialog()).toBeNull();
+  expect(lib.modal).toBeNull();
+});

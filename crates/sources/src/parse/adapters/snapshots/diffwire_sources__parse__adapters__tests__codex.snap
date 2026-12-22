@@ -1,0 +1,6 @@
+---
+source: crates/sources/src/adapters/tests.rs
+expression: output
+---
+github-release-487135826 | 0.179.0 | 2026-12-17T00:00:00Z | Codex CLI 0.179.0
+*   Press `Ctrl+X` then `o` to fold both paper trays and turn to the marked page. ([#68006](https://github.com/openai/codex/pull/68006))

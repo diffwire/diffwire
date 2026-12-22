@@ -1,0 +1,21 @@
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Releases</title><id>urn:cr</id><updated>2026-12-17T19:38:19Z</updated>
+<entry><id>urn:desktop</id><title>Stable Channel Update for Desktop</title><updated>2026-12-17T19:38:19Z</updated><content type="html"><![CDATA[<p> This invented note covers build 159.0.8154.112/.113 for Windows and Mac and 159.0.8154.112 for Linux. Its sample changes are in the <a href="https://chromium.googlesource.com/chromium/src/+log/159.0.8154.108..159.0.8154.113?pretty=fuller&amp;n=10000">Log</a></p>
+<p><br/></p>
+<h1>Security Fixes and Rewards</h1><p>Note: Access to bug details is an invented line here. It hasn’t any links.</p>
+<p><br/></p>
+<p>The sample lists <a href="https://issues.chromium.org/issues?q=customfield1223088:2-M159">2</a> security fixes. There is also a <a href="https://www.chromium.org/Home/chromium-security">sample page</a>.</p>
+<p><br/></p>
+<p>[N/A][<a href="https://issues.chromium.org/issues/589815779">589815779</a>] Critical CVE-2026-155242: Loose hinge in Cupboard. Reported by Alex Doe (Example) on 2026-11-23<br/>[N/A][<a href="https://issues.chromium.org/issues/573566109">573566109</a>] High CVE-2026-155243: Loose hinge in Drawer. Reported by Alex Doe (Example), assisted by Sam on 2026-10-14</p>
+<p><br/></p>
+<p>We would also like to thank everyone who checked the hinges.</p>
+<p><br/></p>
+<p>Many of our security bugs are invented with a <a href="https://code.google.com/p/address-sanitizer/wiki/AddressSanitizer">spoon</a>, <a href="https://code.google.com/p/memory-sanitizer/wiki/MemorySanitizer">ladle</a>, <a href="https://www.chromium.org/developers/testing/undefinedbehaviorsanitizer">whisk</a>, <a href="https://www.chromium.org/developers/testing/control-flow-integrity/">sieve</a>, <a href="https://chromium.googlesource.com/chromium/src/+/HEAD/testing/libfuzzer/README.md">grater</a>, or <a href="https://github.com/google/afl">peeler</a>.</p>
+<p><br/></p>
+<p>Interested in switching release channels? The sample link is <a href="https://www.chromium.org/getting-involved/dev-channel">here</a>. Another asks for <a href="https://crbug.com/">bug reports</a>. The <a href="https://support.google.com/chrome/community">sample forum</a> closes the footer.</p>
+<p></p>
+<div><div><p></p>
+<p></p>
+<p></p>
+<div><div><p></p>
+<div><div><div><br/></div><div>Sam Doe</div><div>Google Chrome</div></div></div></div></div></div></div><p><br/></p>
+]]></content></entry></feed>

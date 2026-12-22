@@ -1,0 +1,47 @@
+[package]
+name = "diffwire-sources"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+diffwire-core.workspace = true
+diffwire-storage.workspace = true
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+jiff.workspace = true
+url = { workspace = true, features = ["serde"] }
+sha2.workspace = true
+hex.workspace = true
+tokio = { workspace = true, features = ["io-util", "process"] }
+futures-util.workspace = true
+reqwest.workspace = true
+feed-rs.workspace = true
+encoding_rs.workspace = true
+scraper.workspace = true
+htmd.workspace = true
+ego-tree.workspace = true
+markup5ever_rcdom.workspace = true
+pulldown-cmark.workspace = true
+ammonia.workspace = true
+regex.workspace = true
+httpdate.workspace = true
+fastrand.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+insta.workspace = true
+wiremock.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
