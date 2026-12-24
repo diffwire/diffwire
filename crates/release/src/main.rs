@@ -188,7 +188,7 @@ mod tests {
     fn release() -> Release<'static> {
         Release {
             version: "0.2.0",
-            repo: "diffwire/releases",
+            repo: "diffwire/diffwire",
             asset: "Diffwire_0.2.0_x64-setup.exe",
             signature: "c2lnbmF0dXJl\n",
             notes: "Faster refresh\n",
@@ -232,7 +232,7 @@ mod tests {
                 "platforms": {
                     "windows-x86_64": {
                         "signature": "c2lnbmF0dXJl",
-                        "url": "https://github.com/diffwire/releases/releases/download/v0.2.0/Diffwire_0.2.0_x64-setup.exe"
+                        "url": "https://github.com/diffwire/diffwire/releases/download/v0.2.0/Diffwire_0.2.0_x64-setup.exe"
                     }
                 }
             })
@@ -266,7 +266,7 @@ mod tests {
                 ..release()
             },
             Release {
-                repo: "diffwire/releases/extra",
+                repo: "diffwire/diffwire/extra",
                 ..release()
             },
             Release {
@@ -319,7 +319,7 @@ mod tests {
         let output = dir.join("latest.json");
         let notes = dir.join("notes.md");
         let trust = test_trust(SIGNED_VERSION);
-        write_manifest(&installer, "diffwire/releases", &notes, &output, &trust).unwrap();
+        write_manifest(&installer, "diffwire/diffwire", &notes, &output, &trust).unwrap();
         let manifest: Value = serde_json::from_str(&fs::read_to_string(&output).unwrap()).unwrap();
         assert_eq!(manifest["version"], SIGNED_VERSION);
         assert_eq!(manifest["notes"], "Diffwire 9.9.9");
@@ -330,7 +330,7 @@ mod tests {
 
         fs::write(&installer, b"tampered").unwrap();
         fs::remove_file(&output).unwrap();
-        assert!(write_manifest(&installer, "diffwire/releases", &notes, &output, &trust).is_err());
+        assert!(write_manifest(&installer, "diffwire/diffwire", &notes, &output, &trust).is_err());
         assert!(!output.exists(), "no manifest for an unverified installer");
     }
 }

@@ -9,9 +9,9 @@
 ## Release runbook
 1. Bump `[workspace.package] version`, run the `AGENTS.md` checks, merge to `main`. If a dependency changed, `node scripts/notices.mjs` updates the licence texts that the installer includes (CI fails if they are out of date).
 2. Tag `main`; the annotated message becomes the release notes: `git tag -a v0.2.0 -m "What changed"`, then `git push origin v0.2.0`. A prerelease (`v0.2.0-rc.1`, with that exact Cargo version) is published as a GitHub prerelease, never *latest*, so installed apps never update to it.
-3. `release.yml` runs five jobs. **test** runs all of `ci.yml` on the tagged commit. **build** checks the tag is `v` + the Cargo version and builds without seeing any secret. **sign** and **publish** use the `release` environment, so each waits for your approval on the run's page. **sign** alone sees the key. On a clean runner it checks that the build's version, the tag and the installer's name all match `Cargo.toml` and that there is exactly one installer. Then it downloads Tauri's own signer, checks it against the hash in `release.yml`, and runs it outside the checkout, so nothing from this repository or from npm runs beside the key. **manifest** verifies the `.sig` against `plugins.updater.pubkey`, writes `latest.json` and uploads all three as one artifact. **publish** alone sees `RELEASES_TOKEN`. It checks out nothing and runs no file from this repository or the artifact: its steps are written out in `release.yml`, and they upload to a draft in `diffwire/releases` and publish it last.
+3. `release.yml` runs five jobs. **test** runs all of `ci.yml` on the tagged commit. **build** checks the tag is `v` + the Cargo version and builds without seeing any secret. **sign** and **publish** use the `release` environment, so each waits for your approval on the run's page. **sign** alone sees the key. On a clean runner it checks that the build's version, the tag and the installer's name all match `Cargo.toml` and that there is exactly one installer. Then it downloads Tauri's own signer, checks it against the hash in `release.yml`, and runs it outside the checkout, so nothing from this repository or from npm runs beside the key. **manifest** verifies the `.sig` against `plugins.updater.pubkey`, writes `latest.json` and uploads all three as one artifact. **publish** alone can write to the repository. It checks out nothing and runs no file from this repository or the artifact: its steps are written out in `release.yml`, and they upload to a draft release in this repository and publish it last.
    - If a run fails, use *Re-run failed jobs*. Drafts left for that tag are deleted first. A tag that is already published is refused: bump the version instead.
-4. Verify: the release has `Diffwire_X.Y.Z_x64-setup.exe`, `.sig` and `latest.json`; [the endpoint](https://github.com/diffwire/releases/releases/latest/download/latest.json) shows the new version; an older install finds it via Settings › General › Check for updates.
+4. Verify: the release has `Diffwire_X.Y.Z_x64-setup.exe`, `.sig` and `latest.json`; [the endpoint](https://github.com/diffwire/diffwire/releases/latest/download/latest.json) shows the new version; an older install finds it via Settings › General › Check for updates.
 
 Dry run: Actions › Release › Run workflow, from `main` (artifacts only, nothing published). It signs the installer too, so it also waits for approval.
 Local build: `npm --prefix ui run tauri build` needs no key. To try a `.sig`, sign the installer with a throwaway key under `target/` from the repository root (create the folder first): `npm --prefix ui exec -- tauri signer generate --ci -p "" -w target/updater-throwaway/throwaway.key`, then `npm --prefix ui exec -- tauri signer sign -f target/updater-throwaway/throwaway.key -p "" --app-version <version> <installer>`.
@@ -23,13 +23,7 @@ The secrets live in this environment, never as repository secrets, so a workflow
 
 1. Repository › Settings › Environments › New environment › `release`.
 2. Add yourself as a required reviewer, and limit deployments to the `main` branch and `v*` tags.
-3. Add `TAURI_SIGNING_PRIVATE_KEY` and its password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, then `RELEASES_TOKEN` (below).
-
-## RELEASES_TOKEN (one time)
-1. GitHub › Settings › Developer settings › Fine-grained tokens › Generate new token.
-2. Resource owner `diffwire`; repository access *Only select repositories* › `diffwire/releases`; permission **Contents: Read and write** (Metadata read is automatic). Set an expiry and a reminder; approve it in the org if required.
-3. `gh secret set RELEASES_TOKEN --env release -R diffwire/diffwire`, then paste the token.
-4. Give `diffwire/releases` one commit (a README) so releases can create tags.
+3. Add `TAURI_SIGNING_PRIVATE_KEY` and its password as `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Back up the signing key
 Keep `TAURI_SIGNING_PRIVATE_KEY` and its password in an offline backup (password manager). If lost, installed copies reject every future update and must be reinstalled by hand; if leaked, anyone can sign "updates". Never commit it.

@@ -16,7 +16,7 @@ A fast Windows app for following the release notes and changelogs of the softwar
 
 **Windows only for now**, built for Windows 11.
 
-Installers will be published at [diffwire/releases](https://github.com/diffwire/releases/releases). There isn't a release yet, so until then build it yourself (below).
+Download the installer from the [latest release](https://github.com/diffwire/diffwire/releases/latest).
 
 The installer isn't code-signed, so Windows may show a "Windows protected your PC" message. Choose **More info**, then **Run anyway**. It installs for your user only and doesn't need administrator rights. Updates inside the app are signed, and are checked before they are installed.
 
