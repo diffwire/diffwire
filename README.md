@@ -4,7 +4,9 @@ A fast Windows app for following the release notes and changelogs of the softwar
 
 > **Beta:** Diffwire is new, so expect some rough edges. Please report problems in the Issues tab.
 
-![Diffwire showing a list of releases beside a tidied release note](docs/images/diffwire.png)
+![Diffwire listing releases, adding sources and searching notes](docs/images/demo.webp)
+
+<sub>Product names belong to their owners. Diffwire is not affiliated with or endorsed by them.</sub>
 
 - **Pick what to follow** from a built-in library of 38 sources: AI coding tools, assistants, models, local AI, developer tools and browsers.
 - **Add anything else** by pasting a link to a GitHub repository, an RSS or Atom feed, or a page that has one. Other changelog pages can be set up by hand.
@@ -14,7 +16,7 @@ A fast Windows app for following the release notes and changelogs of the softwar
 
 ## Install
 
-**Windows only for now**, built for Windows 11.
+**Windows only for now**, built for Windows 11. macOS is planned next.
 
 Download the installer from the [latest release](https://github.com/diffwire/diffwire/releases/latest).
 
