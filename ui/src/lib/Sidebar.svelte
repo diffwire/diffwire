@@ -11,11 +11,13 @@
     SlidersHorizontal,
     Layers,
     Ellipsis,
+    Snowflake,
   } from "@lucide/svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { DropdownMenu as Menu } from "bits-ui";
   import Product from "./Product.svelte";
   import UpdateNotice from "./UpdateNotice.svelte";
+  import { snow } from "./season.svelte";
   import { all, library as lib, type Scope } from "./state.svelte";
   import { exact, statusLabel, trustLabel } from "./format";
   import { save, type RecordItem } from "./catalog";
@@ -221,6 +223,11 @@
   </nav>
   <UpdateNotice />
   {#if prefs}
+    {#if snow.season}
+      <button class="nav" onclick={() => snow.toggle()}>
+        <Snowflake />{snow.on ? "Stop the snow" : "Let it snow"}
+      </button>
+    {/if}
     <button
       class="nav"
       onclick={() =>

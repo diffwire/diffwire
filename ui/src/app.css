@@ -92,6 +92,40 @@ header {
   padding-left: 16px;
   border-bottom: 1px solid var(--border);
   gap: 10px;
+  position: relative;
+}
+/* Festive snow, clipped to the title bar; clicks and window drags pass through. */
+.snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.snow i {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  animation: drift linear infinite;
+}
+.snow i:nth-child(3n) {
+  width: 3px;
+  height: 3px;
+}
+@keyframes drift {
+  10% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  to {
+    transform: translate(25px, 62px);
+    opacity: 0;
+  }
 }
 .brand,
 .badge,
