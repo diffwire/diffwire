@@ -1,6 +1,6 @@
 name: Release
 
-# A v* tag builds, signs and publishes to the public releases repo.
+# A v* tag builds, signs and publishes a release in this repository.
 # A manual run is a dry run: it builds and uploads workflow artifacts only.
 on:
   push:
@@ -15,7 +15,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASES_REPO: diffwire/releases
   BUNDLE: target/release/bundle/nsis
   PUBLISH: ${{ github.event_name == 'push' }}
 
@@ -197,7 +196,7 @@ jobs:
             if ($type -eq 'tag') { gh api "$git/tags/$sha" --jq .message | Set-Content $notes }
           }
           $installer = (Get-Item "$env:BUNDLE/*-setup.exe").FullName
-          cargo run --locked -q -p diffwire-release -- manifest $installer $env:RELEASES_REPO $notes "$env:BUNDLE/latest.json"
+          cargo run --locked -q -p diffwire-release -- manifest $installer $env:GITHUB_REPOSITORY $notes "$env:BUNDLE/latest.json"
           Get-Content "$env:BUNDLE/latest.json"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -210,12 +209,15 @@ jobs:
           if-no-files-found: error
           overwrite: true # by a re-run
 
-  # Uses the publishing token, so it builds nothing, checks nothing out and runs nothing from
-  # the artifact. The script below is all that can reach the token, besides GitHub's own tools.
+  # The only job that can write to the repository, so it builds nothing, checks nothing out and
+  # runs nothing from the artifact. The script below is all that can reach its token, besides
+  # GitHub's own tools.
   publish:
     if: github.event_name == 'push'
     needs: manifest
     environment: release
+    permissions:
+      contents: write
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -226,34 +228,30 @@ jobs:
 
       # Publishes one complete release, or nothing. gh uploads to a draft and publishes it
       # last, so latest.json only goes live with its installer.
-      - name: Publish to ${{ env.RELEASES_REPO }}
+      - name: Publish the release
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if (-not $env:GH_TOKEN) {
-            Write-Output "::error title=RELEASES_TOKEN is missing::Add it to the release environment (see docs/releasing.md), then re-run this job."
-            exit 1
-          }
           $PSNativeCommandUseErrorActionPreference = $true
           $manifest = Get-Content "$env:BUNDLE/latest.json" -Raw | ConvertFrom-Json
           $notes = "$env:RUNNER_TEMP/release-notes.md"
           Set-Content $notes $manifest.notes
           $assets = (Get-Item "$env:BUNDLE/*-setup.exe", "$env:BUNDLE/*-setup.exe.sig", "$env:BUNDLE/latest.json").FullName
 
-          $releases = gh api --paginate "repos/$env:RELEASES_REPO/releases?per_page=100" --jq '.[] | [.id, .draft, .tag_name] | @tsv'
+          $releases = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | [.id, .draft, .tag_name] | @tsv'
           foreach ($line in $releases) {
             $id, $draft, $name = $line -split "`t"
             if ($name -cne $env:TAG) { continue }
             if ($draft -ne 'true') {
-              throw "$env:TAG is already published in $env:RELEASES_REPO. Installed apps may have it, so release a new version instead."
+              throw "$env:TAG is already published. Installed apps may have it, so release a new version instead."
             }
             # An earlier run was cut short. Its draft may be missing files.
             Write-Output "Deleting unfinished draft $id for $env:TAG"
-            gh api --method DELETE "repos/$env:RELEASES_REPO/releases/$id"
+            gh api --method DELETE "repos/$env:GITHUB_REPOSITORY/releases/$id"
           }
 
           # A prerelease tag (v0.2.0-rc.1) is never marked latest, so installed apps skip it.
           $prerelease = $env:TAG.Contains('-')
-          gh release create $env:TAG --repo $env:RELEASES_REPO "--prerelease=$prerelease" "--latest=$(-not $prerelease)" `
+          gh release create $env:TAG --repo $env:GITHUB_REPOSITORY --verify-tag "--prerelease=$prerelease" "--latest=$(-not $prerelease)" `
             --title "Diffwire $($manifest.version)" --notes-file $notes @assets
