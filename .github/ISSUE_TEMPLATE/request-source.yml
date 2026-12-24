@@ -1,0 +1,22 @@
+name: Request a source
+description: Ask for a product to be added to the built-in library.
+title: "Source request: "
+labels: ["source request"]
+body:
+  - type: input
+    id: product
+    attributes:
+      label: Product
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Where its release notes are published
+      description: The official changelog, GitHub repository or feed, if you know it.
+      placeholder: https://
+  - type: markdown
+    attributes:
+      value: >
+        You can follow many sources without waiting: use "Add from library", then paste a GitHub,
+        RSS or Atom link.
