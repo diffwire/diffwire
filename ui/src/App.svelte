@@ -30,6 +30,7 @@
   import Palette from "./lib/Palette.svelte";
   import Settings from "./lib/Settings.svelte";
   import StatusBar from "./lib/StatusBar.svelte";
+  import Snow from "./lib/Snow.svelte";
   let search = $state<HTMLInputElement>();
   let query = $state("");
   const applySearch = debounce((value) => {
@@ -293,6 +294,7 @@
 />
 <svelte:document onvisibilitychange={focus} />
 <header data-tauri-drag-region>
+  <Snow />
   <Layers class="brand" size={23} /><strong>Diffwire</strong>
   {#if !lib.needsOnboarding}
     <div class="search">
