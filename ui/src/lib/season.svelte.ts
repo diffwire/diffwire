@@ -17,12 +17,17 @@ function load() {
   }
 }
 
+// With animations off no flake would show, so offer nothing.
+function still() {
+  return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
 class Snow {
-  season = $state(festive(new Date()));
+  season = $state(festive(new Date()) && !still());
   on = $state(load());
 
   check(date = new Date()) {
-    this.season = festive(date);
+    this.season = festive(date) && !still();
   }
 
   toggle() {

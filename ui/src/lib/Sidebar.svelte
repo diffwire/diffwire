@@ -224,7 +224,7 @@
   <UpdateNotice />
   {#if prefs}
     {#if snow.season}
-      <button class="nav" aria-pressed={snow.on} onclick={() => snow.toggle()}>
+      <button class="nav" onclick={() => snow.toggle()}>
         <Snowflake />{snow.on ? "Stop the snow" : "Let it snow"}
       </button>
     {/if}
