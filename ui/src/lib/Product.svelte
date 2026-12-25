@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BadgeCheck } from "@lucide/svelte";
+  import BadgeCheck from "@lucide/svelte/icons/badge-check";
   import { library } from "./state.svelte";
   import { highlightSegments } from "./markdown";
   import type { Source_Serialize as Source } from "./bindings";

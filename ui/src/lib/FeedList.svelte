@@ -1,7 +1,10 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { Dialog } from "bits-ui";
-  import { CheckCheck, ListFilter, Inbox, TriangleAlert } from "@lucide/svelte";
+  import CheckCheck from "@lucide/svelte/icons/check-check";
+  import ListFilter from "@lucide/svelte/icons/list-filter";
+  import Inbox from "@lucide/svelte/icons/inbox";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Product from "./Product.svelte";
   import Version from "./Version.svelte";
   import { highlightSegments, searchPrefixPattern } from "./markdown";

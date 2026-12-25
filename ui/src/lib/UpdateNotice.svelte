@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Popover } from "bits-ui";
-  import { CircleArrowUp, TriangleAlert } from "@lucide/svelte";
+  import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { onMount } from "svelte";
   import { library as lib } from "./state.svelte";
   import {

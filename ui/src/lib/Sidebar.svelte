@@ -1,18 +1,16 @@
 <script lang="ts">
-  import {
-    Inbox,
-    Mail,
-    Folder,
-    ChevronDown,
-    ChevronRight,
-    RefreshCw,
-    Sun,
-    Moon,
-    SlidersHorizontal,
-    Layers,
-    Ellipsis,
-    Snowflake,
-  } from "@lucide/svelte";
+  import Inbox from "@lucide/svelte/icons/inbox";
+  import Mail from "@lucide/svelte/icons/mail";
+  import Folder from "@lucide/svelte/icons/folder";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Sun from "@lucide/svelte/icons/sun";
+  import Moon from "@lucide/svelte/icons/moon";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import Layers from "@lucide/svelte/icons/layers";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
+  import Snowflake from "@lucide/svelte/icons/snowflake";
   import { SvelteSet } from "svelte/reactivity";
   import { DropdownMenu as Menu } from "bits-ui";
   import Product from "./Product.svelte";
