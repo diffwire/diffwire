@@ -29,7 +29,10 @@ base64 = "0.23"
 tempfile = "3"
 
 tokio = { version = "1.54.1", features = ["rt-multi-thread","macros","time","sync"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls","http2","gzip","brotli"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider","http2","gzip","brotli"] }
+# The crypto library that tauri-plugin-updater already uses. reqwest's own choice, aws-lc,
+# would be a second one, and takes minutes of C to compile.
+rustls = { version = "0.23", default-features = false, features = ["ring","std","tls12"] }
 feed-rs = "3.1"
 encoding_rs = "0.8"
 scraper = "0.29"

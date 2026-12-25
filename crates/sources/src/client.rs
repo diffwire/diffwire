@@ -84,6 +84,13 @@ impl Client {
     }
 
     fn build(attempt: Duration, resolver: GlobalDnsResolver) -> reqwest::Result<Self> {
+        // reqwest needs one before it can build a client. Fails only if there is one already.
+        #[expect(
+            deprecated,
+            reason = "it has no post-quantum key exchange; the updater has no other"
+        )]
+        let provider = rustls::crypto::ring::default_provider();
+        let _ = provider.install_default();
         Ok(Self {
             timeout: OVERALL_TIMEOUT,
             flights: Mutex::default(),

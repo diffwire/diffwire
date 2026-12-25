@@ -19,6 +19,7 @@ hex.workspace = true
 tokio = { workspace = true, features = ["io-util", "process"] }
 futures-util.workspace = true
 reqwest.workspace = true
+rustls.workspace = true
 feed-rs.workspace = true
 encoding_rs.workspace = true
 scraper.workspace = true
