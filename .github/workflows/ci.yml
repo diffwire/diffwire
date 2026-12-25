@@ -26,6 +26,8 @@ jobs:
     env:
       # Nobody debugs these builds, and without debug info they are smaller to build and cache.
       CARGO_PROFILE_DEV_DEBUG: 0
+      # Instead of the folder shared between local checkouts: the cache action saves target/.
+      CARGO_BUILD_BUILD_DIR: target
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       # The stable branch has no version tags: pinned to its head, toolchain named explicitly.

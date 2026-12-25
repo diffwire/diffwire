@@ -1,0 +1,5 @@
+# Every worktree and clone on this computer shares its compiled dependencies, so a new one
+# builds only Diffwire's own crates. Finished programs still go to each one's own `target/`.
+# To keep a build apart, set CARGO_BUILD_BUILD_DIR=target.
+[build]
+build-dir = "{cargo-cache-home}/diffwire-build"

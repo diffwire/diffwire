@@ -64,6 +64,8 @@ npm --prefix ui run tauri build -- -- --profile quick
 
 The installer is written to `target\quick\bundle\nsis`. Releases use the normal build.
 
+All checkouts and worktrees on one computer share their compiled dependencies, in `diffwire-build` in your Cargo home folder (`.cargo/config.toml`), so a new one starts quickly. Only one of them compiles at a time; the others wait. `cargo clean` in any of them clears it for all. Leave `CARGO_TARGET_DIR` unset, or set it only to keep the finished programs elsewhere.
+
 Development and test builds leave out debug information. To step through code in a debugger, set `$env:CARGO_PROFILE_DEV_DEBUG = 2` first.
 
 ## Desktop smoke test
