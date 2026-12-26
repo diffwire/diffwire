@@ -277,6 +277,8 @@ class Library {
   tab = $state<"general" | "catalog" | "shortcuts">("general");
   modal = $state<"palette" | "settings" | "markAll" | null>(null);
   markAllCount = $state(0);
+  /** What `markAllCount` counted. Notes that arrive while the dialog is open are not in it. */
+  private markAllBound?: FeedSnapshot["bound"];
   focused = $state(document.hasFocus());
   tiles = $derived(productTiles(this.catalog.sources));
   sources = $derived(
@@ -541,6 +543,7 @@ class Library {
       return;
     }
     this.markAllCount = count;
+    this.markAllBound = bound;
     this.modal = "markAll";
   }
   show(filter: FeedFilter, check = true) {
@@ -612,17 +615,17 @@ class Library {
   }
   async markAll() {
     const page = this.feed.page;
-    if (!page) return;
-    const marked = this.markAllCount || page.unread;
-    const bound = $state.snapshot(page.bound);
+    const bound = this.markAllBound;
+    if (!page || !bound) return;
+    const marked = this.markAllCount;
     await request(commands.markAllRead(bound));
     this.feed.marks++;
     if (page !== this.feed.page) return;
-    if (marked > 0)
-      this.notify(
-        `Marked ${marked} ${marked === 1 ? "release" : "releases"} as read`,
-      );
+    this.notify(
+      `Marked ${marked} ${marked === 1 ? "release" : "releases"} as read`,
+    );
     if (this.filter.unread_only) return this.show(this.filter);
+    if (page.bound.ceiling !== bound.ceiling) return this.reload();
     for (const row of page.rows) row.read_at ??= new Date().toISOString();
     page.unread = 0;
   }

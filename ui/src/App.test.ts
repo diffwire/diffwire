@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
 import App from "./App.svelte";
 import { all, library as lib } from "./lib/state.svelte";
@@ -217,4 +218,39 @@ it("keeps Settings open while a save is waiting", async () => {
   await vi.advanceTimersByTimeAsync(50);
   expect(dialog()).toBeNull();
   expect(lib.modal).toBeNull();
+});
+
+describe("styles", () => {
+  const style = document.createElement("style");
+  beforeEach(() => {
+    style.textContent = readFileSync("src/app.css", "utf8").replace(/^@import .*$/m, "");
+    document.head.append(style);
+  });
+  afterEach(() => style.remove());
+  const look = (selector: string) => getComputedStyle(document.querySelector(selector)!);
+
+  it("sets a dialog's title apart from its text", async () => {
+    lib.pendingLink = {
+      confirm: true,
+      domain: "example.org",
+      reason: "custom",
+      shownDomain: null,
+      href: "https://example.org/",
+    };
+    await vi.advanceTimersByTimeAsync(50);
+    expect(look(".confirm [role=heading]").fontSize).toBe("18px");
+    expect(look(".confirm [data-dialog-description]").marginBottom).toBe("18px");
+    lib.pendingLink = null;
+    lib.modal = "palette";
+    await vi.advanceTimersByTimeAsync(50);
+    expect(look(".palette-footer").fontSize).toBe("12px");
+  });
+
+  it("shows when Unread only is on", () => {
+    const button = "[aria-label='Unread only']";
+    const off = look(button).color;
+    lib.filter = { ...all, unread_only: true };
+    flushSync();
+    expect(look(button).color).not.toBe(off);
+  });
 });

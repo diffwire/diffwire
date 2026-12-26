@@ -330,6 +330,33 @@ describe("the open view", () => {
     expect(library.feed.rows).toHaveLength(1);
   });
 
+  it.each([unread, all])("marks only the notes the confirmation counted", async (filter) => {
+    const at = (ceiling: string, ids: string[]) =>
+      ok({ ...snapshot(ids, filter), bound: { filter, ceiling } });
+    const feed = vi.spyOn(commands, "feed").mockResolvedValueOnce(at("0", []));
+    const mark = vi.spyOn(commands, "markAllRead").mockResolvedValue(ok(null));
+    vi.spyOn(commands, "countUnread").mockResolvedValue(ok(1));
+    library.filter = filter;
+    await library.feed.load(filter);
+    library.update({ phase: "started", source_ids: ["a", "b"] });
+    const checked = async (source_id: string) => {
+      library.update({ phase: "checked", source_id, status: "ok", new_count: 1, error: null });
+      await vi.waitFor(() => expect(library.feed.loading).toBe(false));
+    };
+    feed.mockResolvedValue(at("8", ["8"]));
+    await checked("a");
+    await library.confirm();
+    // Another source answers while the dialog is open.
+    feed.mockResolvedValue(at("9", ["9", "8"]));
+    await checked("b");
+    expect(library.feed.rows).toHaveLength(2);
+    await library.markAll();
+    expect(mark).toHaveBeenCalledExactlyOnceWith({ filter, ceiling: "8" });
+    expect(library.feed.rows[0].read_at).toBeNull();
+    library.modal = null;
+    library.update({ phase: "completed", error: null });
+  });
+
   it("offers newer rows only, and shows a reopened daily note as unread", async () => {
     const feed = vi
       .spyOn(commands, "feed")
