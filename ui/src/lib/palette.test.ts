@@ -3,6 +3,7 @@ import { mount, unmount, flushSync } from "svelte";
 import { all, library } from "./state.svelte";
 import { commands } from "./bindings";
 import { paletteViewName } from "./actions";
+import { newSource } from "./catalog";
 import Palette from "./Palette.svelte";
 
 it("formats view names for palette actions", () => {
@@ -59,23 +60,7 @@ it("names actions after the view and lists releases from all sources", async () 
       categories: [
         { id: "ai", label: "AI", parent: null, sort_order: 10, followed: true },
       ],
-      sources: [
-        {
-          id: "claude-code",
-          name: "Claude Code",
-          vendor: "Anthropic",
-          official: true,
-          official_web_url: "https://github.com/anthropics/claude-code/releases",
-          followed: true,
-          categories: ["ai"],
-          adapter: "github_releases",
-          url: null,
-          repo: "anthropics/claude-code",
-          selectors: null,
-          product_filter: null,
-          refresh_minutes: null,
-        },
-      ],
+      sources: [{ ...newSource(), id: "claude-code", name: "Claude Code" }],
     };
     library.modal = "palette";
 

@@ -1,5 +1,5 @@
 use super::*;
-use diffwire_core::{Catalog, FeedFilter, ProductFilter};
+use diffwire_core::{Catalog, FeedFilter, ProductFilter, ReleaseSummary};
 use std::time::Duration;
 use wiremock::{
     Mock, MockServer, ResponseTemplate as Response,
@@ -206,6 +206,17 @@ async fn total_deadline() {
     );
 }
 
+fn serve(catalog: &Catalog, at: Timestamp) -> RefreshService {
+    let db = Database::in_memory(catalog, at).unwrap();
+    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
+    service.client = client();
+    service
+}
+
+fn rows(service: &RefreshService) -> Vec<ReleaseSummary> {
+    lock(&service.db).feed(&FeedFilter::default()).unwrap().rows
+}
+
 fn service(server: &MockServer, adapter: Adapter) -> RefreshService {
     let mut catalog = Catalog::bundled().unwrap();
     catalog.sources.truncate(1);
@@ -214,10 +225,7 @@ fn service(server: &MockServer, adapter: Adapter) -> RefreshService {
     s.repo = None;
     s.url = Some(endpoint(server).to_string());
     s.adapter = adapter;
-    let db = Database::in_memory(&catalog, at(0)).unwrap();
-    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-    service.client = client();
-    service
+    serve(&catalog, at(0))
 }
 
 const BODY: &str = "## 1.0.0\nAlpha\n## 0.9.0\nBeta\n";
@@ -261,14 +269,7 @@ async fn category_then_conditional_manual_refresh_and_debounce() {
 async fn new_product_on_cached_url_and_normalized_dedup() {
     let server = MockServer::start().await;
     let service = service(&server, Adapter::GithubChangelog);
-    let mut source = service
-        .db
-        .lock()
-        .unwrap()
-        .catalog()
-        .unwrap()
-        .sources
-        .remove(0);
+    let mut source = lock(&service.db).catalog().unwrap().sources.remove(0);
     source.product_filter = Some(ProductFilter {
         include_keywords: vec!["alpha".into()],
         ..Default::default()
@@ -292,13 +293,7 @@ async fn new_product_on_cached_url_and_normalized_dedup() {
         .await;
     mount(&server, ok()).await;
     service.refresh_all(true, at(16)).await.unwrap();
-    let rows = service
-        .db
-        .lock()
-        .unwrap()
-        .feed(&FeedFilter::default())
-        .unwrap()
-        .rows;
+    let rows = rows(&service);
     assert_eq!(rows.len(), 2);
     assert!(
         rows.iter()
@@ -635,10 +630,7 @@ async fn a_first_sync_stores_the_newest_undated_directory_files() {
         let service = service(&server, Adapter::GithubDirChangelogs);
         let files: Vec<_> = versions.iter().map(|&n| (n, "a")).collect();
         refresh_directory(&service, &server, 0, &files).await;
-        let stored: Vec<_> = lock(&service.db)
-            .feed(&FeedFilter::default())
-            .unwrap()
-            .rows
+        let stored: Vec<_> = rows(&service)
             .into_iter()
             .map(|row| row.version.unwrap())
             .collect();
@@ -659,9 +651,7 @@ async fn a_page_cannot_ask_for_endless_details() {
     catalog.sources[0].url = Some(endpoint(&server).to_string());
     let entry = catalog.sources[0].selectors.as_ref().unwrap().entry.clone();
     assert!(entry.contains("rel-ide-"), "{entry}");
-    let db = Database::in_memory(&catalog, at(0)).unwrap();
-    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-    service.client = client();
+    let service = serve(&catalog, at(0));
     let details: String = (0..=MAX_DETAIL_PRODUCTS)
         .map(|n| format!(r#"<details data-details-lazy="true" data-product="p{n}"></details>"#))
         .collect();
@@ -683,14 +673,7 @@ async fn a_page_cannot_ask_for_endless_details() {
 async fn overlapping_source_scopes_share_one_request() {
     let server = MockServer::start().await;
     let service = service(&server, Adapter::GithubChangelog);
-    let mut s = service
-        .db
-        .lock()
-        .unwrap()
-        .catalog()
-        .unwrap()
-        .sources
-        .remove(0);
+    let mut s = lock(&service.db).catalog().unwrap().sources.remove(0);
     s.id = "other".into();
     service.db.lock().unwrap().save_source(&s).unwrap();
     mount(&server, ok().set_delay(Duration::from_millis(300))).await;
@@ -700,31 +683,14 @@ async fn overlapping_source_scopes_share_one_request() {
     );
     a.unwrap();
     b.unwrap();
-    assert_eq!(
-        service
-            .db
-            .lock()
-            .unwrap()
-            .feed(&FeedFilter::default())
-            .unwrap()
-            .rows
-            .len(),
-        4
-    );
+    assert_eq!(rows(&service).len(), 4);
 }
 
 #[tokio::test]
 async fn changed_shared_validator_does_not_skip_a_stale_sibling() {
     let server = MockServer::start().await;
     let service = service(&server, Adapter::GithubChangelog);
-    let mut s = service
-        .db
-        .lock()
-        .unwrap()
-        .catalog()
-        .unwrap()
-        .sources
-        .remove(0);
+    let mut s = lock(&service.db).catalog().unwrap().sources.remove(0);
     s.id = "other".into();
     service.db.lock().unwrap().save_source(&s).unwrap();
     mount(&server, ok()).await;
@@ -743,31 +709,14 @@ async fn changed_shared_validator_does_not_skip_a_stale_sibling() {
         .await;
     mount(&server, updated).await;
     service.refresh_source("other", true, at(32)).await.unwrap();
-    assert_eq!(
-        service
-            .db
-            .lock()
-            .unwrap()
-            .feed(&FeedFilter::default())
-            .unwrap()
-            .rows
-            .len(),
-        6
-    );
+    assert_eq!(rows(&service).len(), 6);
 }
 
 #[tokio::test]
 async fn estimated_history_stays_below_dated_notes_after_edits() {
     let server = MockServer::start().await;
     let service = service(&server, Adapter::GithubChangelog);
-    let mut dated = service
-        .db
-        .lock()
-        .unwrap()
-        .catalog()
-        .unwrap()
-        .sources
-        .remove(0);
+    let mut dated = lock(&service.db).catalog().unwrap().sources.remove(0);
     dated.id = "dated".into();
     dated.url = Some(format!("{}dated", endpoint(&server)));
     service.db.lock().unwrap().save_source(&dated).unwrap();
@@ -779,18 +728,9 @@ async fn estimated_history_stays_below_dated_notes_after_edits() {
         .respond_with(ok())
         .mount(&server)
         .await;
-    let feed = || {
-        service
-            .db
-            .lock()
-            .unwrap()
-            .feed(&FeedFilter::default())
-            .unwrap()
-            .rows
-    };
     let now = at(1_800_000_000);
     service.refresh_all(true, now).await.unwrap();
-    let first = feed();
+    let first = rows(&service);
     assert_eq!(first[0].source_id, "dated");
     assert!(!first[0].published_at_estimated);
     assert!(first[1].published_at_estimated);
@@ -804,7 +744,7 @@ async fn estimated_history_stays_below_dated_notes_after_edits() {
         .refresh_source("first", true, at(1_800_000_060))
         .await
         .unwrap();
-    let second = feed();
+    let second = rows(&service);
     assert_eq!(second[0].external_id, "2.0.0");
     assert_eq!(second[1].id, first[0].id);
     assert_eq!(second[2].published_at, first[1].published_at);
@@ -912,7 +852,7 @@ async fn refresh_prunes_releases_older_than_retention_window() {
             .refresh_all(true, now.parse().unwrap())
             .await
             .unwrap();
-        let rows = lock(&service.db).feed(&FeedFilter::default()).unwrap().rows;
+        let rows = rows(&service);
         let ids: Vec<_> = rows.iter().map(|row| row.external_id.as_str()).collect();
         assert_eq!(ids, [id]);
     }
@@ -929,9 +869,7 @@ async fn html_scraper_fetches_lazy_changelog_details_json() {
         .unwrap();
     ide.url = Some(format!("{}docs/changelog/", endpoint(&server)));
     catalog.sources = vec![ide];
-    let db = Database::in_memory(&catalog, at(0)).unwrap();
-    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-    service.client = client();
+    let service = serve(&catalog, at(0));
 
     Mock::given(method("GET"))
         .and(path("/docs/changelog/"))
@@ -969,9 +907,7 @@ async fn article_refresh_keeps_full_body_when_detail_fetch_fails() {
     catalog.sources.retain(|s| s.id == "vscode");
     catalog.sources[0].url = Some(endpoint(&server).to_string());
     let now: Timestamp = "2026-12-20T12:00:00Z".parse().unwrap();
-    let db = Database::in_memory(&catalog, now).unwrap();
-    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-    service.client = client();
+    let service = serve(&catalog, now);
     let raw = include_str!("../../tests/fixtures/editor.xml")
         .replace("https://code.visualstudio.com/", endpoint(&server).as_str());
     Mock::given(path("/"))
@@ -988,6 +924,7 @@ async fn article_refresh_keeps_full_body_when_detail_fetch_fails() {
         .mount(&server)
         .await;
     for offset in [0, 60] {
+        let time = now + jiff::SignedDuration::from_secs(offset);
         if offset == 60 {
             let mut db = lock(&service.db);
             let mut receipt = db.ingestions().unwrap().remove("vscode").unwrap();
@@ -995,14 +932,7 @@ async fn article_refresh_keeps_full_body_when_detail_fetch_fails() {
             db.commit_ingestion("vscode", &[], &receipt, now, None)
                 .unwrap();
         }
-        service
-            .refresh_all(
-                true,
-                now.checked_add(jiff::SignedDuration::from_secs(offset))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        service.refresh_all(true, time).await.unwrap();
         let db = service.db.lock().unwrap();
         let rows = db.feed(&FeedFilter::default()).unwrap().rows;
         assert_eq!(rows.len(), 1);
@@ -1025,11 +955,8 @@ async fn article_refresh_keeps_full_body_when_detail_fetch_fails() {
         }
         assert!(stored.release.published_time_known);
         assert_eq!(
-            db.sync_states().unwrap()[0].last_success_at,
-            Some(diffwire_core::WireTimestamp(
-                now.checked_add(jiff::SignedDuration::from_secs(offset))
-                    .unwrap()
-            ))
+            state.last_success_at,
+            Some(diffwire_core::WireTimestamp(time))
         );
     }
 }
@@ -1041,9 +968,7 @@ async fn second_subscription_fetches_older_articles_and_keeps_failed_teasers() {
     catalog.sources.retain(|s| s.id == "vscode");
     catalog.sources[0].url = Some(endpoint(&server).to_string());
     let now: Timestamp = "2026-12-20T12:00:00Z".parse().unwrap();
-    let db = Database::in_memory(&catalog, now).unwrap();
-    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-    service.client = client();
+    let service = serve(&catalog, now);
     let raw = include_str!("../../tests/fixtures/editor.xml")
         .replace("https://code.visualstudio.com/", endpoint(&server).as_str());
     let entry = raw
@@ -1081,11 +1006,7 @@ async fn second_subscription_fetches_older_articles_and_keeps_failed_teasers() {
     sibling.id = "zz-second".into();
     lock(&service.db).save_source(&sibling).unwrap();
     service
-        .refresh_all(
-            true,
-            now.checked_add(jiff::SignedDuration::from_secs(60))
-                .unwrap(),
-        )
+        .refresh_all(true, now + jiff::SignedDuration::from_secs(60))
         .await
         .unwrap();
     let db = lock(&service.db);
@@ -1134,9 +1055,7 @@ async fn sources_that_share_an_article_extract_it_with_their_own_settings() {
         catalog.sources.push(source);
     }
     let now: Timestamp = "2026-12-20T12:00:00Z".parse().unwrap();
-    let db = Database::in_memory(&catalog, now).unwrap();
-    let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-    service.client = client();
+    let service = serve(&catalog, now);
     let feed = include_str!("../../tests/fixtures/editor.xml")
         .replace("https://code.visualstudio.com/", endpoint(&server).as_str());
     let article = format!(
@@ -1290,21 +1209,13 @@ mod first_sync_paging {
     }
 
     fn service(server: &MockServer) -> RefreshService {
-        let mut catalog = Catalog::bundled().unwrap();
-        catalog.sources.truncate(1);
-        let s = &mut catalog.sources[0];
-        s.id = "busy".into();
-        s.adapter = Adapter::GithubReleases;
-        s.repo = None;
-        s.selectors = None;
-        s.product_filter = None;
-        s.url = Some(format!(
+        let service = super::service(server, Adapter::GithubReleases);
+        let mut source = lock(&service.db).catalog().unwrap().sources.remove(0);
+        source.url = Some(format!(
             "{}repos/a/b/releases?per_page=50",
             endpoint(server)
         ));
-        let db = Database::in_memory(&catalog, at(0)).unwrap();
-        let mut service = RefreshService::new(Arc::new(Mutex::new(db)), |_| {}).unwrap();
-        service.client = client();
+        lock(&service.db).save_source(&source).unwrap();
         service
     }
 
@@ -1334,7 +1245,7 @@ mod first_sync_paging {
         page(&server, None, releases(0, 0, 50), 2).await;
         page(&server, Some(2), releases(1, 6, 50), 1).await;
         service.refresh_all(true, now).await.unwrap();
-        let rows = lock(&service.db).feed(&FeedFilter::default()).unwrap().rows;
+        let rows = rows(&service);
         assert_eq!(rows.len(), 5);
         assert!(rows.iter().all(|r| r.read_at.is_some()));
         // Hidden builds from the extra page are never stored, but join the baseline.
@@ -1363,13 +1274,7 @@ mod first_sync_paging {
             .refresh_all(true, NOW.parse().unwrap())
             .await
             .unwrap();
-        assert!(
-            lock(&service.db)
-                .feed(&FeedFilter::default())
-                .unwrap()
-                .rows
-                .is_empty()
-        );
+        assert!(rows(&service).is_empty());
         assert_eq!(requests(&server).await, 3);
     }
 
@@ -1409,7 +1314,7 @@ mod first_sync_paging {
             .refresh_all(true, NOW.parse().unwrap())
             .await
             .unwrap();
-        let rows = lock(&service.db).feed(&FeedFilter::default()).unwrap().rows;
+        let rows = rows(&service);
         assert_eq!(rows.len(), 3);
     }
 
@@ -1422,14 +1327,7 @@ mod first_sync_paging {
             .refresh_all(true, NOW.parse().unwrap())
             .await
             .unwrap();
-        assert_eq!(
-            lock(&service.db)
-                .feed(&FeedFilter::default())
-                .unwrap()
-                .rows
-                .len(),
-            2
-        );
+        assert_eq!(rows(&service).len(), 2);
         assert_eq!(requests(&server).await, 1);
     }
 
@@ -1445,23 +1343,16 @@ mod first_sync_paging {
             .mount(&server)
             .await;
         page(&server, Some(2), releases(1, 6, 50), 1).await;
-        let feed = || {
-            lock(&service.db)
-                .feed(&FeedFilter::default())
-                .unwrap()
-                .rows
-                .len()
-        };
         service
             .refresh_all(true, NOW.parse().unwrap())
             .await
             .unwrap();
-        assert_eq!(feed(), 0);
+        assert_eq!(rows(&service).len(), 0);
         service
             .refresh_all(true, "2026-12-19T13:00:00Z".parse().unwrap())
             .await
             .unwrap();
-        assert_eq!(feed(), 5);
+        assert_eq!(rows(&service).len(), 5);
     }
 
     #[tokio::test]
@@ -1485,9 +1376,9 @@ mod first_sync_paging {
             .refresh_all(true, "2026-12-19T13:00:00Z".parse().unwrap())
             .await
             .unwrap();
-        let rows = lock(&service.db).feed(&FeedFilter::default()).unwrap().rows;
+        let rows = rows(&service);
         let count = |id: &str| rows.iter().filter(|row| row.source_id == id).count();
-        assert_eq!((count("busy"), count("sibling")), (5, 5));
+        assert_eq!((count("first"), count("sibling")), (5, 5));
         assert_eq!(lock(&service.db).unread_counts().unwrap().total_unread, 0);
     }
 }

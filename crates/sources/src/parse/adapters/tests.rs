@@ -6,13 +6,22 @@ fn test_now() -> Timestamp {
     "2026-12-20T12:00:00Z".parse().unwrap()
 }
 
+fn bundled(id: &str) -> Source {
+    let sources = Catalog::bundled().unwrap().sources;
+    sources.into_iter().find(|s| s.id == id).unwrap()
+}
+
+fn parse_now(source: &Source, raw: &str) -> Vec<Release> {
+    let url = source.fetch_url().unwrap();
+    parse(source, &url, raw, &Files::default(), test_now()).unwrap()
+}
+
+fn parsed_fixture(id: &str, raw: &str) -> Vec<Release> {
+    parse_now(&bundled(id), raw)
+}
+
 fn fixture(id: &str, raw: &str) {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == id)
-        .unwrap();
+    let source = bundled(id);
     snapshot_source(&source, id, raw, test_now())
 }
 fn snapshot_source(source: &Source, id: &str, raw: &str, now: Timestamp) {
@@ -74,14 +83,10 @@ fn headings_ignore_fences_and_filter_by_product() {
         heading_regex: Some("^One".into()),
         ..Default::default()
     });
-    let rows = parse(
+    let rows = parse_now(
         &source,
-        &source.fetch_url().unwrap(),
         "## One 1.2.3 - 2026-09-02\n```\n## One 0.0.0\n```\n## Two 1.2.1\nother",
-        &Files::default(),
-        test_now(),
-    )
-    .unwrap();
+    );
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].published_at.to_string(), "2026-09-02T00:00:00Z");
     assert!(rows[0].body_plain.contains("0.0.0"));
@@ -95,14 +100,10 @@ fn raw_changelog_links_use_github_heading_slugs() {
     source.url = Some(
         "https://raw.githubusercontent.com/owner/project/refs/heads/main/docs/CHANGELOG.md".into(),
     );
-    let rows = parse(
+    let rows = parse_now(
         &source,
-        &source.fetch_url().unwrap(),
         "# Release [V1.2.3]!\n## Release **V1.2.3**!\ntext\n## 1.0.0\nbody",
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+    );
     assert_eq!(
         rows[0].url,
         "https://github.com/owner/project/blob/main/docs/CHANGELOG.md#release-v123-1"
@@ -159,12 +160,7 @@ fn canonical_version_strips_only_leading_v_before_digit() {
 
 #[test]
 fn html_scraper_dual_links_collapse_preferring_versioned() {
-    let mut source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "grok-bot")
-        .unwrap();
+    let mut source = bundled("grok-bot");
     source.url = Some("https://grok.com/product/changelog".into());
     source.selectors = Some(diffwire_core::HtmlSelectors {
         entry: r#"li > a[href*="/changelog#"]"#.into(),
@@ -181,14 +177,7 @@ fn html_scraper_dual_links_collapse_preferring_versioned() {
         format!("<ul>{date_item}{version_item}</ul>"),
         format!("<ul>{version_item}{date_item}</ul>"),
     ] {
-        let rows = parse(
-            &source,
-            &source.fetch_url().unwrap(),
-            &raw,
-            &Files::default(),
-            test_now(),
-        )
-        .unwrap();
+        let rows = parse_now(&source, &raw);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].external_id, "/product/bot/changelog#v1.12.1");
         assert_eq!(rows[0].version.as_deref(), Some("1.12.1"));
@@ -197,25 +186,13 @@ fn html_scraper_dual_links_collapse_preferring_versioned() {
 
 #[test]
 fn grok_bot_date_anchors_use_legacy_anchors_json_when_present() {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "grok-bot")
-        .unwrap();
+    let source = bundled("grok-bot");
     let raw = r##"<div>
       <article id="2026-12-18"><a href="#2026-12-18"><time dateTime="2026-12-18">Dec 18</time></a><div><h3 id="2026-12-18-title">Read aloud</h3><div><p>New</p><ul><li><span>Read aloud added.<span title="Requires Grok Bot Desktop 1.13.1 or later">Desktop 1.13.1+</span></span></li></ul></div></div></article>
       <article id="2026-12-15"><a href="#2026-12-15"><time dateTime="2026-12-15">Dec 15</time></a><div><h3 id="2026-12-15-title">Apple Watch</h3><div><p>New</p><ul><li><span>Watch app added.<span title="Requires Grok Bot iPhone 1.31.0 or later">iPhone 1.31.0+</span></span></li></ul></div></div></article>
     </div>
     <script>self.__next_f.push([1,"{\"anchor\":\"2026-12-18\",\"legacyAnchors\":[\"v1.13.1\",\"desktop-v1.13.1\"]},{\"anchor\":\"2026-12-15\",\"legacyAnchors\":[\"ios-v1.31.0\"]}"])</script>"##;
-    let rows = parse(
-        &source,
-        &source.fetch_url().unwrap(),
-        raw,
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+    let rows = parse_now(&source, raw);
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].external_id, "2026-12-18");
     assert_eq!(
@@ -229,12 +206,7 @@ fn grok_bot_date_anchors_use_legacy_anchors_json_when_present() {
 
 #[test]
 fn batch_dedup_keeps_distinct_chatgpt_and_claude_code_releases() {
-    let chatgpt = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "chatgpt")
-        .unwrap();
+    let chatgpt = bundled("chatgpt");
     let rss = r#"<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>OpenAI</title>
       <item>
         <title><![CDATA[Active account session controls]]></title>
@@ -253,34 +225,15 @@ fn batch_dedup_keeps_distinct_chatgpt_and_claude_code_releases() {
         <pubDate>Tue, 02 Jun 2026 00:00:00 GMT</pubDate>
       </item>
     </channel></rss>"#;
-    let rows = parse(
-        &chatgpt,
-        &chatgpt.fetch_url().unwrap(),
-        rss,
-        &Files::default(),
-        test_now(),
-    )
-    .unwrap();
+    let rows = parse_now(&chatgpt, rss);
     assert_eq!(rows.len(), 2);
 
-    let claude = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "claude-code")
-        .unwrap();
+    let claude = bundled("claude-code");
     let json = r###"[
       {"id": 485550228, "tag_name": "v2.1.351", "name": "v2.1.351", "published_at": "2026-12-16T23:15:14Z", "html_url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.351", "body": "## What's changed\n\n- Bug fixes and reliability improvements"},
       {"id": 485282831, "tag_name": "v2.1.350", "name": "v2.1.350", "published_at": "2026-12-16T19:45:09Z", "html_url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.350", "body": "## What's changed\n\n- Bug fixes and reliability improvements"}
     ]"###;
-    let rows = parse(
-        &claude,
-        &claude.fetch_url().unwrap(),
-        json,
-        &Files::default(),
-        test_now(),
-    )
-    .unwrap();
+    let rows = parse_now(&claude, json);
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].version.as_deref(), Some("2.1.351"));
     assert_eq!(rows[1].version.as_deref(), Some("2.1.350"));
@@ -352,26 +305,14 @@ fn keywords_match_the_tag_for_tagged_sources_and_title_and_body_otherwise() {
 
 #[test]
 fn github_releases_detect_channels_from_tag_title_and_prerelease_flag() {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "t3code")
-        .unwrap();
+    let source = bundled("t3code");
     let json = r#"[
       {"id": 1, "tag_name": "v0.1.17-nightly.20261217.6386", "name": "T3 Code Nightly", "published_at": "2026-12-17T19:22:05Z", "html_url": "https://github.com/pingdotgg/t3code/releases/tag/v0.1.17-nightly.20261217.6386", "body": "Nightly", "prerelease": true},
       {"id": 2, "tag_name": "v1.2.0-beta.2", "name": "v1.2.0-beta.2", "published_at": "2026-12-16T10:00:00Z", "html_url": "https://github.com/pingdotgg/t3code/releases/tag/v1.2.0-beta.2", "body": "Beta", "prerelease": false},
       {"id": 3, "tag_name": "v1.3.0", "name": "1.3.0", "published_at": "2026-12-15T10:00:00Z", "html_url": "https://github.com/pingdotgg/t3code/releases/tag/v1.3.0", "body": "Flagged prerelease", "prerelease": true},
       {"id": 4, "tag_name": "v1.1.0", "name": "1.1.0", "published_at": "2026-12-14T10:00:00Z", "html_url": "https://github.com/pingdotgg/t3code/releases/tag/v1.1.0", "body": "Stable", "prerelease": false}
     ]"#;
-    let rows = parse(
-        &source,
-        &source.fetch_url().unwrap(),
-        json,
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+    let rows = parse_now(&source, json);
     let channels: Vec<_> = rows
         .iter()
         .map(|r| (r.external_id.as_str(), r.channel))
@@ -389,12 +330,7 @@ fn github_releases_detect_channels_from_tag_title_and_prerelease_flag() {
 
 #[test]
 fn antigravity_ide_hydrates_lazy_accordion_details() {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "antigravity-ide")
-        .unwrap();
+    let source = bundled("antigravity-ide");
     let raw = include_str!("../../../tests/fixtures/antigravity-ide.html");
     assert_eq!(
         lazy_detail_products(raw, &[source.selectors.as_ref().unwrap().entry.clone()]).unwrap(),
@@ -458,19 +394,11 @@ fn date_parses_short_month_dotted_and_labeled_formats() {
 
 #[test]
 fn heading_split_parses_deepseek_copilot_and_xai_fixtures() {
-    let now = test_now();
-    let bundled = Catalog::bundled().unwrap();
-    let find = |id: &str| bundled.sources.iter().find(|s| s.id == id).unwrap().clone();
-
-    let deepseek = find("deepseek");
-    let rows = parse(
+    let deepseek = bundled("deepseek");
+    let rows = parse_now(
         &deepseek,
-        &deepseek.fetch_url().unwrap(),
         include_str!("../../../tests/fixtures/deepseek.html"),
-        &Files::default(),
-        now,
-    )
-    .unwrap();
+    );
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].title, "December 14, 2026");
     assert_eq!(rows[0].published_at.to_string(), "2026-12-14T00:00:00Z");
@@ -483,15 +411,11 @@ fn heading_split_parses_deepseek_copilot_and_xai_fixtures() {
     assert_eq!(rows[1].title, "November 13, 2026");
     assert_eq!(rows[1].published_at.to_string(), "2026-11-13T00:00:00Z");
 
-    let copilot = find("microsoft-copilot");
-    let rows = parse(
+    let copilot = bundled("microsoft-copilot");
+    let rows = parse_now(
         &copilot,
-        &copilot.fetch_url().unwrap(),
         include_str!("../../../tests/fixtures/microsoft-copilot.html"),
-        &Files::default(),
-        now,
-    )
-    .unwrap();
+    );
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].title, "December 15, 2026");
     assert_eq!(rows[0].published_at.to_string(), "2026-12-15T00:00:00Z");
@@ -501,15 +425,8 @@ fn heading_split_parses_deepseek_copilot_and_xai_fixtures() {
     assert!(!rows[0].body_plain.contains("rain gauge"));
     assert!(rows[1].body_plain.contains("rain gauge"));
 
-    let xai = find("xai-api");
-    let rows = parse(
-        &xai,
-        &xai.fetch_url().unwrap(),
-        include_str!("../../../tests/fixtures/xai-api.html"),
-        &Files::default(),
-        now,
-    )
-    .unwrap();
+    let xai = bundled("xai-api");
+    let rows = parse_now(&xai, include_str!("../../../tests/fixtures/xai-api.html"));
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].title, "Ramp limits");
     assert!(!rows[0].published_at_estimated);
@@ -570,7 +487,7 @@ fn future_dates_become_estimated_and_month_day_infers_most_recent_past_year() {
       <entry><id>urn:future</id><title>Far future</title><published>2027-01-06T17:00:00Z</published><summary>Future</summary></entry>
       <entry><id>urn:soon</id><title>Within a day</title><published>2026-12-21T10:00:00Z</published><summary>Soon</summary></entry>
     </feed>"#;
-    let rows = parse(&rss, &rss.fetch_url().unwrap(), xml, &Files::default(), now).unwrap();
+    let rows = parse_now(&rss, xml);
     assert_eq!(rows.len(), 2);
     assert!(rows[0].published_at_estimated);
     assert_eq!(rows[0].published_at.0, now);
@@ -580,53 +497,28 @@ fn future_dates_become_estimated_and_month_day_infers_most_recent_past_year() {
 
 #[test]
 fn date_versions_are_cleared_and_chrome_filters_drop_noise() {
-    let now = test_now();
-    let bundled = Catalog::bundled().unwrap();
-    let find = |id: &str| bundled.sources.iter().find(|s| s.id == id).unwrap().clone();
-
     // Gemini app: dotted date title "2026.12.15" sets published_at and leaves version as None.
-    let gemini = find("gemini-app");
+    let gemini = bundled("gemini-app");
     let gemini_html = r#"<div class="_releaseNoteCard_x"><h2>2026.12.15</h2><div class="_features_x"><p>New Gemini feature.</p></div></div>"#;
-    let rows = parse(
-        &gemini,
-        &gemini.fetch_url().unwrap(),
-        gemini_html,
-        &Files::default(),
-        now,
-    )
-    .unwrap();
+    let rows = parse_now(&gemini, gemini_html);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].version, None);
     assert_eq!(rows[0].published_at.to_string(), "2026-12-15T00:00:00Z");
     assert!(!rows[0].published_at_estimated);
 
     // Non-date version like Junie "26.12.1" stays populated.
-    let junie = find("junie");
+    let junie = bundled("junie");
     let junie_html = r#"<div class="flex flex-col gap-8"><h3>Release 26.12.1 (4289.3)</h3><p>Dec 8, 2026</p><ul><li>Fix</li></ul></div>"#;
-    let rows = parse(
-        &junie,
-        &junie.fetch_url().unwrap(),
-        junie_html,
-        &Files::default(),
-        now,
-    )
-    .unwrap();
+    let rows = parse_now(&junie, junie_html);
     assert_eq!(rows[0].version.as_deref(), Some("26.12.1"));
 
     // Chrome keeps only "Stable Channel Update for Desktop".
-    let chrome = find("chrome");
+    let chrome = bundled("chrome");
     let chrome_xml = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>Chrome</title><id>urn:cr</id><updated>2026-12-20T00:00:00Z</updated>
       <entry><id>urn:os</id><title>Stable Channel Update for ChromeOS</title><updated>2026-12-18T17:00:00Z</updated><summary>ChromeOS</summary></entry>
       <entry><id>urn:desk</id><title>Stable Channel Update for Desktop</title><updated>2026-12-17T17:00:00Z</updated><summary>Desktop 158.0.1</summary></entry>
     </feed>"#;
-    let rows = parse(
-        &chrome,
-        &chrome.fetch_url().unwrap(),
-        chrome_xml,
-        &Files::default(),
-        now,
-    )
-    .unwrap();
+    let rows = parse_now(&chrome, chrome_xml);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].title, "Stable Channel Update for Desktop");
 }
@@ -649,14 +541,10 @@ fn markdown_changelog_accepts_any_https_url_and_date_headings() {
         refresh_minutes: None,
         selectors: None,
     };
-    let rows = parse(
+    let rows = parse_now(
         &source,
-        &source.fetch_url().unwrap(),
         include_str!("../../../tests/fixtures/google-gemini-api.md"),
-        &Files::default(),
-        test_now(),
-    )
-    .unwrap();
+    );
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].title, "December 18, 2026");
     assert_eq!(rows[0].external_id, "12-18-2026");
@@ -666,14 +554,7 @@ fn markdown_changelog_accepts_any_https_url_and_date_headings() {
         rows[0].url,
         "https://aistudio.google.com/docs/changelog#12-18-2026"
     );
-    let dotted = parse(
-        &source,
-        &source.fetch_url().unwrap(),
-        "## 2026.12.15 {#day}\nNew feature",
-        &Files::default(),
-        test_now(),
-    )
-    .unwrap();
+    let dotted = parse_now(&source, "## 2026.12.15 {#day}\nNew feature");
     assert_eq!(dotted[0].external_id, "day");
     assert_eq!(dotted[0].published_at.to_string(), "2026-12-15T00:00:00Z");
     assert!(rows[0].body_plain.contains("Gemini Helium"));
@@ -786,32 +667,11 @@ async fn verify_live_library_entries() {
     );
 }
 
-fn bundled(id: &str) -> Source {
-    Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == id)
-        .unwrap()
-}
-
 fn extract_vscode_article(raw: &str) -> Option<String> {
     articles::extract(
         raw,
         article_expansion(&bundled("vscode")).expect("bundled VS Code expands articles"),
     )
-}
-
-fn parsed_fixture(id: &str, raw: &str) -> Vec<Release> {
-    let source = bundled(id);
-    parse(
-        &source,
-        &source.fetch_url().unwrap(),
-        raw,
-        &Files::default(),
-        test_now(),
-    )
-    .unwrap()
 }
 
 #[test]
@@ -827,12 +687,7 @@ fn atom_updated_only_midnights_have_no_clock() {
 
 #[test]
 fn platform_daily_bullets_share_identity_and_have_no_clock() {
-    let mut source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "anthropic-api")
-        .unwrap();
+    let mut source = bundled("anthropic-api");
     source.id = "other".into();
     source.url = Some("https://example.org/edited".into());
     assert_eq!(
@@ -970,12 +825,7 @@ fn article_footer_keeps_contributors_and_internal_rules() {
 
 #[test]
 fn versioned_articles_expand_only_stable_same_origin_links() {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "vscode")
-        .unwrap();
+    let source = bundled("vscode");
     let base = source.fetch_url().unwrap();
     let raw = include_str!("../../../tests/fixtures/editor.xml");
     let links = articles::links(&source, raw, &base).unwrap();
@@ -1351,12 +1201,7 @@ fn calendar_versions_are_not_dates() {
         date("2026.03.01").unwrap().to_string(),
         "2026-03-01T00:00:00Z"
     );
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "t3code")
-        .unwrap();
+    let source = bundled("t3code");
     let json = r#"[{"id": 1, "tag_name": "2026.12.01", "name": "December", "published_at": "2026-12-01T10:00:00Z", "html_url": "https://github.com/a/b/releases/tag/2026.12.01", "body": "Text"}]"#;
     let base = source.fetch_url().unwrap();
     let rows = parse(&source, &base, json, &Files::default(), test_now()).unwrap();
@@ -1425,12 +1270,7 @@ fn feed_items_without_a_safe_link_open_the_publishers_page() {
 
 #[test]
 fn deeply_nested_pages_do_not_overflow_the_stack() {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "antigravity-ide")
-        .unwrap();
+    let source = bundled("antigravity-ide");
     let raw = include_str!("../../../tests/fixtures/antigravity-ide.html");
     let base = source.fetch_url().unwrap();
     let count = |raw: &str| {

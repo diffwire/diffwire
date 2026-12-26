@@ -18,3 +18,10 @@ export class InProcessWorker {
 }
 
 globalThis.Worker = InProcessWorker as unknown as typeof Worker;
+
+/** jsdom has no layout, so there is nothing to observe. */
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};

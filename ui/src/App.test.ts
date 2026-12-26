@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import App from "./App.svelte";
 import { all, library as lib } from "./lib/state.svelte";
 import { commands } from "./lib/bindings";
+import { newSource } from "./lib/catalog";
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ isMaximized: async () => false }),
@@ -13,14 +14,6 @@ let component: Record<string, unknown>;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   vi.spyOn(lib, "start").mockResolvedValue();
   vi.spyOn(lib, "refresh").mockResolvedValue(null);
   vi.spyOn(commands, "feed").mockResolvedValue({
@@ -115,23 +108,7 @@ it("confirms links in a Custom note until its Official text is on screen", async
   const openLink = vi.spyOn(lib, "openNoteLink").mockReturnValue();
   lib.catalog = {
     categories: [],
-    sources: [
-      {
-        id: "codex",
-        name: "Codex",
-        vendor: "OpenAI",
-        official: true,
-        official_web_url: "https://example.org/",
-        followed: true,
-        categories: [],
-        adapter: "html_scraper",
-        url: "https://example.org/",
-        repo: null,
-        selectors: null,
-        product_filter: null,
-        refresh_minutes: null,
-      },
-    ],
+    sources: [{ ...newSource(), id: "codex", name: "Codex", official: true }],
   };
   const { release } = note(false, "custom", "");
   lib.feed.page = {

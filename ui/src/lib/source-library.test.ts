@@ -35,6 +35,26 @@ describe("SourceLibrary", () => {
     vi.restoreAllMocks();
   });
 
+  function open(props: { mode: "add" | "onboarding"; onAdvanced?: (url?: string) => void }) {
+    const target = document.createElement("div");
+    document.body.append(target);
+    mounted.push(mount(SourceLibrary, { target, props }));
+    flushSync();
+    return target;
+  }
+
+  function type(target: HTMLElement, url: string) {
+    const input = target.querySelector<HTMLInputElement>('input[aria-label="Paste a link"]')!;
+    input.value = url;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+  }
+
+  function paste(target: HTMLElement, url: string) {
+    type(target, url);
+    target.querySelector("form.paste-link")!.dispatchEvent(new Event("submit"));
+  }
+
   it("pre-ticks starter sources, warns above 12 GitHub sources, and supports Skip", async () => {
     const sources = Array.from({ length: 14 }, (_, i) =>
       ghSource(i + 1, i < 2),
@@ -53,28 +73,11 @@ describe("SourceLibrary", () => {
       sources,
     };
     lib.catalog = { categories: [], sources: [] };
-    lib.prefs = {
-      dwell_ms: 1500,
-      onboarding_complete: false,
-      settings: {
-        single_keys: "enabled",
-        poll_interval_minutes: "15",
-        mark_read_mode: "dwell_1500ms",
-        theme: "dark",
-        show_prereleases: "off",
-        update_checks: "automatic",
-        tidy_notes: "on",
-      },
-    };
-
     const addSpy = vi
       .spyOn(lib, "addFromLibrary")
       .mockResolvedValue(undefined);
 
-    const target = document.createElement("div");
-    document.body.append(target);
-    mounted.push(mount(SourceLibrary, { target, props: { mode: "onboarding" } }));
-    flushSync();
+    const target = open({ mode: "onboarding" });
 
     const boxes = Array.from(
       target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
@@ -118,25 +121,8 @@ describe("SourceLibrary", () => {
       });
     const onAdvanced = vi.fn();
 
-    const target = document.createElement("div");
-    document.body.append(target);
-    mounted.push(
-      mount(SourceLibrary, {
-        target,
-        props: { mode: "add", onAdvanced },
-      }),
-    );
-    flushSync();
-
-    const input = target.querySelector<HTMLInputElement>(
-      'input[aria-label="Paste a link"]',
-    )!;
-    input.value = "https://example.org/notes";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    target
-      .querySelector("form.paste-link")!
-      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const target = open({ mode: "add", onAdvanced });
+    paste(target, "https://example.org/notes");
 
     await vi.waitFor(() =>
       expect(target.textContent).toContain("No feed found"),
@@ -149,20 +135,15 @@ describe("SourceLibrary", () => {
     advBtn.click();
     expect(onAdvanced).toHaveBeenCalledWith("https://example.org/notes");
 
-    input.value = "https://example.org/other";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
+    type(target, "https://example.org/other");
     expect(target.querySelector(".discover-card")).toBeNull();
   });
 
   it("only includes a pending repository once across separate discoveries", async () => {
     lib.sourceLibrary = { categories: [], sources: [] };
     lib.catalog = { categories: [], sources: [] };
-    const target = document.createElement("div");
-    document.body.append(target);
-    mounted.push(mount(SourceLibrary, { target, props: { mode: "add" } }));
+    const target = open({ mode: "add" });
     const discover = vi.spyOn(commands, "discoverSource");
-    const input = target.querySelector<HTMLInputElement>('input[aria-label="Paste a link"]')!;
     for (const id of ["first", "second"]) {
       discover.mockResolvedValueOnce({
         status: "ok",
@@ -173,10 +154,7 @@ describe("SourceLibrary", () => {
           entries: [],
         },
       });
-      input.value = "https://github.com/org/tool-1";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      flushSync();
-      target.querySelector("form")!.dispatchEvent(new Event("submit"));
+      paste(target, "https://github.com/org/tool-1");
       await vi.waitFor(() => expect(target.querySelector(".discover-card")).toBeTruthy());
       if (id === "first") {
         target.querySelector<HTMLButtonElement>(".discover-card button.active")!.click();
@@ -199,20 +177,8 @@ describe("SourceLibrary", () => {
       },
     });
 
-    const target = document.createElement("div");
-    document.body.append(target);
-    mounted.push(mount(SourceLibrary, { target, props: { mode: "add" } }));
-    flushSync();
-
-    const input = target.querySelector<HTMLInputElement>(
-      'input[aria-label="Paste a link"]',
-    )!;
-    input.value = "https://github.com/anthropics/claude-code";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    flushSync();
-    target
-      .querySelector("form.paste-link")!
-      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    const target = open({ mode: "add" });
+    paste(target, "https://github.com/anthropics/claude-code");
 
     await vi.waitFor(() =>
       expect(target.textContent).toContain("Already following Claude Code"),
