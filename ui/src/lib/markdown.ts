@@ -355,7 +355,7 @@ export function blockText(nodes: Text[]) {
   return nodes.map((node) => node.data).join("");
 }
 
-/** The text rendered items expose to find-in-reader, by the same rules as the DOM walkers. */
+/** The text rendered items expose to find-in-reader, by the same rules as `textBlocks`. */
 export async function searchableText(items: string[]): Promise<string[][]> {
   const note = await formatInWorker({
     pieces: items.map((markdown) => ({ markdown, inline: true })),
