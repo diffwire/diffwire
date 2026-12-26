@@ -662,6 +662,7 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
 
     // Prefix & literal-operator regression row.
     let plugins_note = note("a", "p1", 10, "Agent plugins 1.1.0");
+    let symbols_note = note("a", "s1", 9, "Fixes & improvements");
 
     db.upsert_releases(
         &[
@@ -673,6 +674,7 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
             cpp_note,
             c_word_note,
             plugins_note,
+            symbols_note,
         ],
         at(100),
     )
@@ -722,6 +724,11 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
     assert_eq!(ext_ids(&db, "pl"), vec!["p1"]);
     assert!(ext_ids(&db, "OR").is_empty());
     assert!(ext_ids(&db, "*").is_empty());
+
+    // A symbol on its own is not in the index, so it cannot be required.
+    for query in ["fixes & improvements", "fixes — improvements", "🎉 fixes"] {
+        assert_eq!(ext_ids(&db, query), vec!["s1"], "{query}");
+    }
 
     // Tidy display_title on feed rows uses source name + version.
     let mut versioned = note("codex", "c2", 60, "Codex CLI 0.151.0");

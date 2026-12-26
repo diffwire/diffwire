@@ -375,6 +375,84 @@ impl TableShape {
     }
 }
 
+fn tag_name(node: &htmd::Node) -> Option<&str> {
+    match &node.data {
+        NodeData::Element { name, .. } => Some(name.local.as_ref()),
+        _ => None,
+    }
+}
+
+/// A copy of an element under another name, holding these children instead of its own.
+fn element_like(model: &htmd::Node, tag: &str, children: Vec<Rc<htmd::Node>>) -> Rc<htmd::Node> {
+    let mut data = model.data.clone();
+    if let NodeData::Element { name, .. } = &mut data {
+        name.local = tag.into();
+    }
+    let element = htmd::Node::new(data);
+    for child in &children {
+        child.parent.set(Some(Rc::downgrade(&element)));
+    }
+    element.children.replace(children);
+    element
+}
+
+/// Give a table that has heading cells one header row, with only plain cells below it.
+/// The converter reads no other shape: it drops a heading at the start of a row, and the
+/// row's other cells move into the wrong columns.
+fn separate_headers(table: &Rc<htmd::Node>) {
+    let mut rows = Vec::new();
+    let mut rest = Vec::new();
+    let mut first_is_header = false;
+    let mut has_headings = false;
+    for part in table.children.borrow().iter() {
+        let part_name = tag_name(part);
+        if !matches!(part_name, Some("thead" | "tbody" | "tfoot")) {
+            rest.push(part.clone());
+            continue;
+        }
+        for row in part.children.borrow().iter() {
+            let cells = row.children.borrow();
+            let cells = cells.iter().filter(|cell| tag_name(cell).is_some());
+            let Some(first) = cells.clone().next() else {
+                continue;
+            };
+            let in_head = part_name == Some("thead");
+            has_headings |= in_head || cells.clone().any(|cell| tag_name(cell) == Some("th"));
+            if rows.is_empty() {
+                // The corner above a column of headings is often an empty plain cell.
+                let corner = tag_name(first) == Some("td") && table_words(first).is_empty();
+                first_is_header = in_head
+                    || cells
+                        .skip(usize::from(corner))
+                        .all(|cell| tag_name(cell) == Some("th"));
+            }
+            rows.push(row.clone());
+        }
+    }
+    let Some(first) = rows.first().cloned().filter(|_| has_headings) else {
+        return;
+    };
+    let rename = |row: &Rc<htmd::Node>, tag: &str| {
+        let cells = row.children.take();
+        let cells = cells.iter().filter(|cell| tag_name(cell).is_some());
+        let cells = cells.map(|cell| element_like(cell, tag, cell.children.take()));
+        element_like(row, "tr", cells.collect())
+    };
+    // Markdown has no table without a header, so one that has none gets an empty one.
+    let header = if first_is_header {
+        rename(&rows.remove(0), "th")
+    } else {
+        element_like(&first, "tr", vec![element_like(&first, "th", Vec::new())])
+    };
+    let body = rows.iter().map(|row| rename(row, "td")).collect();
+    rest.push(element_like(&first, "thead", vec![header]));
+    rest.push(element_like(&first, "tbody", body));
+    for part in &rest {
+        part.parent.set(Some(Rc::downgrade(table)));
+    }
+    table.children.replace(rest);
+}
+
 /// Undo Markdown escapes inside bare URLs, which readers link exactly as written.
 fn unescape_bare_urls(md: &str) -> Cow<'_, str> {
     rewrite_bare_urls(md, "\\", |url| {
@@ -591,6 +669,7 @@ pub fn clean(raw: &str, adapter: Adapter, base: &Url) -> Result<(String, String)
         .add_handler(
             vec!["table"],
             move |handlers: &dyn htmd::element_handler::Handlers, element: htmd::Element| {
+                separate_headers(element.node);
                 let mut shape = TableShape::default();
                 shape.measure(element.node);
                 if tables.take(shape.padded_size()) {
@@ -926,6 +1005,37 @@ fn only_the_inflating_table_loses_its_layout() {
     );
     let (md, _) = clean(&nested, Adapter::RssAtom, &base).unwrap();
     assert!(md.contains("### Inner") && md.contains("| 1      | 2 |"));
+}
+
+#[test]
+fn tables_keep_the_headings_of_their_rows() {
+    let base = https_url("https://example.org/").unwrap();
+    let head = "<tr><td></td><th>x64</th><th>Arm</th></tr>";
+    let row = "<tr><th>Windows</th><td>5 MB</td><td>6 MB</td></tr>";
+    for (raw, expected) in [
+        (
+            format!("<table><thead>{head}</thead><tbody>{row}</tbody></table>"),
+            vec!["||x64|Arm|", "|-|-|-|", "|Windows|5MB|6MB|"],
+        ),
+        (
+            format!("<table>{head}{row}</table>"),
+            vec!["||x64|Arm|", "|-|-|-|", "|Windows|5MB|6MB|"],
+        ),
+        (
+            format!("<table>{row}<tr><th>Mac</th><td>7 MB</td><td></td></tr></table>"),
+            vec!["||||", "|-|-|-|", "|Windows|5MB|6MB|", "|Mac|7MB||"],
+        ),
+        (
+            "<table><thead><tr><th>Size</th></tr><tr><th>MB</th></tr></thead><tr><td>5</td></tr></table>"
+                .into(),
+            vec!["|Size|", "|-|", "|MB|", "|5|"],
+        ),
+    ] {
+        let (md, _) = clean(&raw, Adapter::HtmlScraper, &base).unwrap();
+        let mut lines: Vec<String> = md.lines().map(|line| line.replace(' ', "")).collect();
+        lines[1] = lines[1].split('-').filter(|part| !part.is_empty()).collect::<Vec<_>>().join("-");
+        assert_eq!(lines, expected, "{md}");
+    }
 }
 
 #[test]

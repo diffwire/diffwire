@@ -16,7 +16,8 @@ export type SearchTerm = {
 /**
  * Parse a search query using the same term rules as Rust's FTS5 query builder
  * (documented in docs/search.md): whitespace split, apostrophe stripping, and
- * optional `v`-prefix pairing for digit-leading / `v`+digit tokens.
+ * optional `v`-prefix pairing for digit-leading / `v`+digit tokens. Lone symbols
+ * are left out unless there is nothing else.
  */
 export function parseSearchTerms(query: string | null | undefined): SearchTerm[] {
   const seen = new Map<string, SearchTerm>();
@@ -29,7 +30,9 @@ export function parseSearchTerms(query: string | null | undefined): SearchTerm[]
     const versionVariant = /^[vV]?\d/.test(normalized);
     seen.set(key, { normalized, versionVariant });
   }
-  return Array.from(seen.values()).sort(
+  const terms = Array.from(seen.values());
+  const words = terms.filter((term) => /[\p{L}\p{N}+#]/u.test(term.normalized));
+  return (words.length ? words : terms).sort(
     (a, b) => b.normalized.length - a.normalized.length,
   );
 }

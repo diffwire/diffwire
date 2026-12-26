@@ -36,9 +36,9 @@ static FULL_CHANGELOG_LINE: OptRegex = LazyLock::new(|| {
     )
 });
 static FIRST_CONTRIBUTION: OptRegex = LazyLock::new(|| {
-    compile(
-        r"(?i)^(?:[-*+]\s+)?(?:\[@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?\]\([^)]+\)|@[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?)\s+made\s+their\s+first\s+contribution\b",
-    )
+    compile(&format!(
+        r"(?i)^(?:[-*+]\s+)?(?:\[@?{GH_USER}\]\([^)]+\){BOT_AFTER_LINK}|@{GH_USER})\s+made\s+their\s+first\s+contribution\b"
+    ))
 });
 static STANDALONE_CREDIT_PREFIX: OptRegex = LazyLock::new(|| {
     compile(
@@ -56,7 +56,9 @@ static STANDALONE_CREDIT_LABEL: OptRegex = LazyLock::new(|| {
 //   "by @alice and @charlie in #103"
 //   "(by @alice)" / "(#103 by @alice)" / "(@alice)"
 //   "[@alice-dev](https://github.com/alice-dev)" (Codex trailing author link)
-const GH_USER: &str = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?";
+/// Stored notes escape the brackets of a bot's name, and can have them after its link.
+const GH_USER: &str = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\\?\[bot\\?\])?";
+const BOT_AFTER_LINK: &str = r"(?:\\?\[bot\\?\])?";
 const GH_PROFILE_URL: &str = r"https://github\.com/(?:apps/)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:%5[Bb]bot%5[Dd]|\[bot\])?/?";
 const PR_REF: &str = r"(?:\[(?:PR\s*)?#\d+\]\(https://[^)\s]+\)|https://github\.com/[^\s)]+/(?:pull|issues)/\d+|(?:PR\s*)?#\d+)";
 
@@ -68,14 +70,14 @@ static GROUPED_CREDITS: OptRegex = LazyLock::new(|| {
 static SHORT_REF: OptRegex = LazyLock::new(|| compile(r"#\d+"));
 
 static TRAILING_BY_CREDIT: OptRegex = LazyLock::new(|| {
-    let user = format!(r"(?:\[@?{GH_USER}\]\({GH_PROFILE_URL}\)|@{GH_USER})");
+    let user = format!(r"(?:\[@?{GH_USER}\]\({GH_PROFILE_URL}\){BOT_AFTER_LINK}|@{GH_USER})");
     let users = format!(r"{user}(?:(?:\s*,\s*|\s+and\s+|\s*&\s*){user})*");
     compile(&format!(
         r"(?i)(?:[\s,;—–-]+|\s*\(\s*)by\s+{users}(?:(?:\s+in\s+(?P<pr>{PR_REF}))|(?:\s*\(\s*(?P<paren_pr>{PR_REF})\s*\)))?\s*\)?\.?$"
     ))
 });
 static TRAILING_PAREN_PR_BY: OptRegex = LazyLock::new(|| {
-    let user = format!(r"(?:\[@?{GH_USER}\]\({GH_PROFILE_URL}\)|@{GH_USER})");
+    let user = format!(r"(?:\[@?{GH_USER}\]\({GH_PROFILE_URL}\){BOT_AFTER_LINK}|@{GH_USER})");
     let users = format!(r"{user}(?:(?:\s*,\s*|\s+and\s+|\s*&\s*){user})*");
     compile(&format!(
         r"(?i)\s*\(\s*(?P<pr>{PR_REF}(?:,\s*{PR_REF})*(?:, and more)?)(?:\s+by|\s*,\s*(?:by\s+)?|;?\s+thanks(?:\s+to)?)\s+{users}\s*\)\.?$"
@@ -91,18 +93,18 @@ static DETAILED_THANKS: OptRegex = LazyLock::new(|| {
 static THANKS_BEFORE_PR: OptRegex =
     LazyLock::new(|| compile(&format!(r"(?i)\s+\(thanks @({GH_USER})!\) (\({PR_REF}\))$")));
 static TRAILING_PAREN_AUTHOR: OptRegex = LazyLock::new(|| {
-    let user = format!(r"(?:\[@?{GH_USER}\]\({GH_PROFILE_URL}\)|@{GH_USER})");
+    let user = format!(r"(?:\[@?{GH_USER}\]\({GH_PROFILE_URL}\){BOT_AFTER_LINK}|@{GH_USER})");
     let users = format!(r"{user}(?:(?:\s*,\s*|\s+and\s+|\s*&\s*){user})*");
     compile(&format!(r"\s*\(\s*{users}\s*\)\.?$"))
 });
 static TRAILING_AUTHOR_LINK: OptRegex = LazyLock::new(|| {
-    let author_link = format!(r"\[@{GH_USER}\]\({GH_PROFILE_URL}\)");
+    let author_link = format!(r"\[@{GH_USER}\]\({GH_PROFILE_URL}\){BOT_AFTER_LINK}");
     let author_links = format!(r"{author_link}(?:(?:\s*,\s*|\s+and\s+|\s*&\s*|\s+){author_link})*");
     compile(&format!(r"(?:[\s,;—–-]+){author_links}\.?$"))
 });
 static EXPLICIT_AUTHOR_LINK: OptRegex = LazyLock::new(|| {
     compile(&format!(
-        r"\[@({GH_USER})\]\(https://github\.com/(?:apps/)?([A-Za-z0-9](?:[A-Za-z0-9-]{{0,37}}[A-Za-z0-9])?(?:%5[Bb]bot%5[Dd]|\[bot\])?)/?\)"
+        r"\[@({GH_USER})\]\(https://github\.com/((?:apps/)?[A-Za-z0-9](?:[A-Za-z0-9-]{{0,37}}[A-Za-z0-9])?(?:%5[Bb]bot%5[Dd]|\[bot\])?)/?\)({BOT_AFTER_LINK})"
     ))
 });
 static LINKED_AVATAR: OptRegex = LazyLock::new(|| {
@@ -112,9 +114,9 @@ static LINKED_AVATAR: OptRegex = LazyLock::new(|| {
 });
 static BARE_IMAGE: OptRegex = LazyLock::new(|| compile(r"!\[(?:\\.|[^\]\\])*\]\([^)]*\)"));
 static GITHUB_PROFILE_LINK: OptRegex = LazyLock::new(|| {
-    compile(
-        r"\[[^\]]+\]\(https://github\.com/(?:apps/)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:%5[Bb]bot%5[Dd]|\[bot\])?)/?\)",
-    )
+    compile(&format!(
+        r"\[(?:\\?\[bot\\?\]|[^\[\]])+\]\(https://github\.com/((?:apps/)?[A-Za-z0-9](?:[A-Za-z0-9-]{{0,37}}[A-Za-z0-9])?(?:%5[Bb]bot%5[Dd]|\[bot\])?)/?\)({BOT_AFTER_LINK})"
+    ))
 });
 static AT_HANDLE: OptRegex =
     LazyLock::new(|| compile(&format!(r"(^|[^A-Za-z0-9_`\[/])@({GH_USER})")));
@@ -880,12 +882,30 @@ fn extract_sections_and_credits(normalized: &str) -> Extracted {
     }
 }
 
+/// A handle as GitHub shows it, from note text or a profile address. Apps are bots.
 fn normalize_handle(raw: &str) -> String {
-    raw.trim_start_matches('@')
+    let handle = raw
+        .trim_start_matches('@')
+        .replace('\\', "")
         .replace("%5B", "[")
         .replace("%5b", "[")
         .replace("%5D", "]")
-        .replace("%5d", "]")
+        .replace("%5d", "]");
+    let app = handle.strip_prefix("apps/");
+    match app.or_else(|| handle.strip_suffix("[bot]")) {
+        Some(app) => format!("{}[bot]", app.trim_end_matches("[bot]")),
+        None => handle,
+    }
+}
+
+/// A link to an account's page. A bot's page is that of its app.
+fn profile_link(handle: &str) -> String {
+    let handle = normalize_handle(handle);
+    let page = match handle.strip_suffix("[bot]") {
+        Some(app) => format!("apps/{app}"),
+        None => handle.clone(),
+    };
+    format!("[@{handle}](https://github.com/{page})")
 }
 
 fn format_pr_ref(pr_ref: &str) -> String {
@@ -912,11 +932,8 @@ fn extract_explicit_author_links(suffix: &str) -> Vec<String> {
     let mut handles = Vec::new();
     let mut seen = HashSet::new();
     for caps in re.captures_iter(suffix) {
-        let (Some(label), Some(url_user)) = (caps.get(1), caps.get(2)) else {
-            continue;
-        };
-        let label_handle = normalize_handle(label.as_str());
-        let url_handle = normalize_handle(url_user.as_str());
+        let label_handle = normalize_handle(&caps[1]);
+        let url_handle = normalize_handle(&format!("{}{}", &caps[2], &caps[3]));
         let label_base = label_handle.strip_suffix("[bot]").unwrap_or(&label_handle);
         let url_base = url_handle.strip_suffix("[bot]").unwrap_or(&url_handle);
         if !label_handle.eq_ignore_ascii_case(&url_handle)
@@ -924,8 +941,13 @@ fn extract_explicit_author_links(suffix: &str) -> Vec<String> {
         {
             return Vec::new();
         }
-        if seen.insert(label_handle.to_ascii_lowercase()) {
-            handles.push(label_handle);
+        let handle = if url_handle.ends_with("[bot]") {
+            url_handle
+        } else {
+            label_handle
+        };
+        if seen.insert(handle.to_ascii_lowercase()) {
+            handles.push(handle);
         }
     }
     handles
@@ -1107,10 +1129,10 @@ fn extract_handles(text: &str) -> Vec<String> {
 
     if let Some(re) = GITHUB_PROFILE_LINK.as_ref() {
         for caps in re.captures_iter(text) {
-            if let (Some(full), Some(m)) = (caps.get(0), caps.get(1))
+            if let Some(full) = caps.get(0)
                 && !in_spans(&code, full.start())
             {
-                push(m.as_str());
+                push(&format!("{}{}", &caps[1], &caps[2]));
             }
         }
     }
@@ -1627,11 +1649,7 @@ fn linkify_handles(line: &str) -> String {
             }
             out.push_str(&segment[last..full.start()]);
             out.push_str(lead.as_str());
-            out.push_str(&format!(
-                "[@{}](https://github.com/{})",
-                handle.as_str(),
-                handle.as_str()
-            ));
+            out.push_str(&profile_link(handle.as_str()));
             last = full.end();
         }
         out.push_str(&segment[last..]);
@@ -1639,6 +1657,8 @@ fn linkify_handles(line: &str) -> String {
 
     while i < bytes.len() {
         match bytes[i] {
+            // An escaped bracket, as in a bot's name, is not a link's.
+            b'\\' if !in_code => i += 1,
             b'`' => {
                 if !in_code && bracket_depth == 0 && !paren_after_bracket {
                     flush_plain(&step1[seg_start..i], &mut result);
@@ -1691,13 +1711,13 @@ fn build_credits(credit_lines: &[String], inline_handles: &[String]) -> (Option<
     let mut detail_lines: Vec<String> = Vec::new();
 
     let mut register_handle = |handle: &str| {
-        let clean = handle.trim_start_matches('@');
+        let clean = normalize_handle(handle);
         if clean.is_empty() {
             return false;
         }
         let key = clean.to_ascii_lowercase();
         if seen_handles.insert(key) {
-            all_handles.push(clean.to_owned());
+            all_handles.push(clean);
             return true;
         }
         false
@@ -1749,7 +1769,7 @@ fn build_credits(credit_lines: &[String], inline_handles: &[String]) -> (Option<
     let extra_links: Vec<String> = all_handles
         .iter()
         .filter(|h| !handles_from_details.contains(&h.to_ascii_lowercase()))
-        .map(|h| format!("[@{h}](https://github.com/{h})"))
+        .map(|h| profile_link(h))
         .collect();
 
     let mut parts = Vec::new();

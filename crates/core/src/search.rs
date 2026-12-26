@@ -25,9 +25,16 @@ fn is_version_variant(term: &str) -> bool {
             && bytes.get(1).is_some_and(u8::is_ascii_digit))
 }
 
+/// Whether the index keeps anything of a term. It has only letters, digits, `+` and `#`.
+fn is_searchable(term: &SearchTerm) -> bool {
+    term.normalized
+        .contains(|c: char| c.is_alphanumeric() || matches!(c, '+' | '#'))
+}
+
 /// Split raw user input into literal search terms matching the FTS5 index rules.
+/// Lone symbols match nothing, so they are left out unless there is nothing else.
 pub fn parse_search_terms(query: &str) -> Vec<SearchTerm> {
-    query
+    let mut terms: Vec<_> = query
         .split_whitespace()
         .map(|raw| {
             let stripped = strip_apostrophes(raw);
@@ -42,7 +49,11 @@ pub fn parse_search_terms(query: &str) -> Vec<SearchTerm> {
                 version_variant,
             }
         })
-        .collect()
+        .collect();
+    if terms.iter().any(is_searchable) {
+        terms.retain(is_searchable);
+    }
+    terms
 }
 
 fn quote_prefix(term: &str) -> String {
@@ -97,6 +108,7 @@ mod tests {
         assert_eq!(fts5_query("pl").as_deref(), Some("\"pl\"*"));
         assert_eq!(fts5_query("OR").as_deref(), Some("\"OR\"*"));
         assert_eq!(fts5_query("*").as_deref(), Some("\"*\"*"));
+        assert_eq!(fts5_query("a & b").as_deref(), Some("\"a\"* AND \"b\"*"));
         assert_eq!(
             fts5_query("0.1.17").as_deref(),
             Some("(\"0.1.17\"* OR \"v0.1.17\"*)")

@@ -682,6 +682,10 @@ kbd {
 .prose th {
   background: var(--muted);
 }
+/* Markdown needs a header even for a table that has none. */
+.prose thead:not(:has(th:not(:empty))) {
+  display: none;
+}
 .fence {
   background: var(--sidebar);
 }
