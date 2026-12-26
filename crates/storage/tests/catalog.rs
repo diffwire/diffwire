@@ -70,6 +70,24 @@ fn import_modes_and_retained_history() {
 }
 
 #[test]
+fn http_addresses_are_refused_on_import() {
+    let mut db = populated();
+    for website in [false, true] {
+        let mut invalid = defaults();
+        let source = &mut invalid.sources[0];
+        if website {
+            source.official_web_url = "http://publisher.example/".into();
+        } else {
+            source.url = Some("http://mirror.example/feed".into());
+        }
+        let json = serde_json::to_string(&invalid).unwrap();
+        assert!(Database::preview_catalog(&json, CatalogFormat::Json).is_err());
+        assert!(db.apply_catalog(&invalid, ImportMode::Replace).is_err());
+        assert_eq!(db.catalog().unwrap(), defaults());
+    }
+}
+
+#[test]
 fn settings_and_cursors() {
     let mut db = populated();
     assert_eq!(db.settings().unwrap(), Settings::default());
@@ -167,9 +185,10 @@ fn invalid_parsers_are_rejected_on_save_and_import_without_losing_anything() {
             _ => filter.heading_regex = Some("(".into()),
         }
         assert!(db.save_source(source).is_err());
-        // Replace deletes this source before it reaches the invalid one.
-        let removed = invalid.sources.pop().unwrap();
-        assert_ne!(removed.adapter, Adapter::HtmlScraper);
+        // Replace deletes another source before it reaches the invalid one.
+        let id = source.id.clone();
+        let other = invalid.sources.iter().position(|s| s.id != id).unwrap();
+        invalid.sources.remove(other);
         let json = serde_json::to_string(&invalid).unwrap();
         assert!(Database::preview_catalog(&json, CatalogFormat::Json).is_err());
         // The preview is not the only guard.
