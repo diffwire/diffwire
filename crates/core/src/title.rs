@@ -326,6 +326,7 @@ mod tests {
             ("1.5", Some("App"), Some("1.5"), "1.5"),
             ("v1.5", Some("App"), Some("1.5"), "1.5"),
             ("V1.5", Some("App"), None, "1.5"),
+            ("App .5", Some("App"), None, "App .5"),
             ("T3 Code v0.1.17", Some("T3 Code"), Some("0.1.17"), "0.1.17"),
             (
                 "Codex CLI 0.151.0",
