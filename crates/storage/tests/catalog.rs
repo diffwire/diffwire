@@ -1475,59 +1475,6 @@ fn migration_017_moves_unmodified_chrome_to_browsers_and_leaves_edited_chrome_al
 }
 
 #[test]
-fn migration_019_folds_separate_posts_into_daily_notes() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("notes.db");
-    let post = |id: &str, title: &str, day: u8| Release {
-        published_at: format!("2026-12-{day}T00:00:00Z").parse().unwrap(),
-        ..note("claude", id, 1, title)
-    };
-    let posts = [
-        post("/a", "Thinking is always on in Sonnet 5.6", 21),
-        post("/b", "Sonnet 5.6", 21),
-        post("/c", "Privacy mode", 18),
-        post("/d", "File transfer", 18),
-    ];
-    {
-        let mut db = Database::open(&path, at(0)).unwrap();
-        db.add_library_sources(&["claude".into()], &[], true)
-            .unwrap();
-        db.upsert_releases(&posts, at(100)).unwrap();
-        for row in db.feed(&Default::default()).unwrap().rows {
-            // One post of the 21st stays unread.
-            db.set_release_read(&row.id, row.external_id != "/a", at(200))
-                .unwrap();
-        }
-        let conn = rusqlite::Connection::open(&path).unwrap();
-        conn.execute_batch(
-            "UPDATE sources SET adapter_config_json=json_remove(adapter_config_json,'$.product_filter');
-             DROP TABLE host_cooldowns;
-             ALTER TABLE sync_baseline DROP COLUMN pruned_ids_json;
-             ALTER TABLE ingestion DROP COLUMN endpoint;
-             ALTER TABLE releases DROP COLUMN official;",
-        )
-        .unwrap();
-        conn.pragma_update(None, "user_version", 18).unwrap();
-    }
-    let db = Database::open(&path, at(300)).unwrap();
-    let rows = db.feed(&Default::default()).unwrap().rows;
-    let read: Vec<_> = rows
-        .iter()
-        .map(|row| (row.title.as_str(), row.read_at.is_none()))
-        .collect();
-    assert_eq!(
-        read,
-        [("December 21, 2026", true), ("December 18, 2026", false)]
-    );
-    let note = db.get_release(&rows[0].id).unwrap().release;
-    assert_eq!(note.external_id, "2026-12-21");
-    assert!(note.body_markdown.starts_with("## [Sonnet 5.6]("));
-    let claude = db.catalog().unwrap().sources;
-    let claude = claude.iter().find(|s| s.id == "claude").unwrap();
-    assert!(claude.product_filter.as_ref().unwrap().group_daily);
-}
-
-#[test]
 fn restoring_an_unchanged_backup_keeps_library_entries_upgradable() {
     let dir = tempfile::tempdir().unwrap();
     let path = |name: &str| dir.path().join(name);
@@ -1687,44 +1634,6 @@ fn notes_from_a_custom_address_never_become_official() {
     // Nor does the custom address's date stay.
     assert_eq!(shared.published_at, WireTimestamp(at(50)));
     assert!(shared.published_at_estimated);
-}
-
-#[test]
-fn migration_021_drops_changed_websites_and_keeps_history() {
-    let folder = tempfile::tempdir().unwrap();
-    let path = folder.path().join("notes.db");
-    let library = Catalog::bundled().unwrap();
-    let (kept, spoofed) = (&library.sources[0], &library.sources[1]);
-    {
-        let mut db = Database::open(&path, at(0)).unwrap();
-        db.add_library_sources(&[kept.id.clone(), spoofed.id.clone()], &[], true)
-            .unwrap();
-        let rows = [
-            note(&kept.id, "k", 1, "Kept"),
-            note(&spoofed.id, "s", 1, "Spoofed"),
-        ];
-        db.upsert_releases(&rows, at(100)).unwrap();
-    }
-    let conn = rusqlite::Connection::open(&path).unwrap();
-    conn.execute(
-        "UPDATE sources SET official_web_url='https://example.org/', user_modified=1 WHERE id=?",
-        [&spoofed.id],
-    )
-    .unwrap();
-    conn.execute_batch(
-        "DROP TABLE host_cooldowns;
-         ALTER TABLE ingestion DROP COLUMN endpoint;
-         ALTER TABLE releases DROP COLUMN official;
-         PRAGMA user_version=20;",
-    )
-    .unwrap();
-    drop(conn);
-    let db = Database::open(&path, at(200)).unwrap();
-    assert_eq!(db.feed(&FeedFilter::default()).unwrap().rows.len(), 2);
-    assert!(official(&db, "k") && !official(&db, "s"));
-    let sources = db.catalog().unwrap().sources;
-    let badge = |id: &str| sources.iter().find(|s| s.id == id).unwrap().official;
-    assert!(badge(&kept.id) && !badge(&spoofed.id));
 }
 
 #[test]

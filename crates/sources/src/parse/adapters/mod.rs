@@ -422,12 +422,7 @@ pub fn parse_since(
         });
     }
     let mut releases = dedup_batch(releases);
-    if source.adapter == Adapter::HtmlScraper
-        && source
-            .product_filter
-            .as_ref()
-            .is_some_and(|filter| filter.group_daily)
-    {
+    if source.adapter == Adapter::HtmlScraper && source.groups_daily() {
         (releases, window) = daily::page(releases, &page_end, seen)?;
         releases = diffwire_core::daily_notes(releases, human_page.as_str());
         for note in &mut releases {

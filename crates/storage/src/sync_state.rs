@@ -1,7 +1,6 @@
 use crate::{
     Database, Result,
     db::{optional_stamp, read_stamp, stamp},
-    releases::start_of,
 };
 use diffwire_core::{
     MAX_MESSAGE_BYTES, Settings, SourceHealthStatus, SyncState, https_url, shorten,
@@ -99,12 +98,10 @@ impl Database {
     }
 
     pub fn sync_states(&self) -> Result<Vec<SyncState>> {
-        let mut stmt = self.0.prepare_cached(&format!(
-            "SELECT s.id,last_checked_at,last_success_at,
-             coalesce(last_status,'never'),{}
+        let mut stmt = self.0.prepare_cached(
+            "SELECT s.id,last_checked_at,last_success_at,coalesce(last_status,'never'),last_error
              FROM sources s LEFT JOIN source_sync_state st ON s.id=st.source_id ORDER BY s.id",
-            start_of("last_error", MAX_MESSAGE_BYTES)
-        ))?;
+        )?;
         let mut rows = stmt.query([])?;
         let mut result = Vec::new();
         while let Some(row) = rows.next()? {
@@ -113,9 +110,7 @@ impl Database {
                 last_checked_at: optional_stamp(row, 1)?,
                 last_success_at: optional_stamp(row, 2)?,
                 last_status: row.get::<_, String>(3)?.parse()?,
-                last_error: row
-                    .get::<_, Option<String>>(4)?
-                    .map(|error| shorten(error, MAX_MESSAGE_BYTES)),
+                last_error: row.get(4)?,
             });
         }
         Ok(result)
@@ -177,7 +172,7 @@ impl Database {
 
 #[derive(Default)]
 pub struct Ingestion {
-    /// The address that was read. Receipts from before this was recorded have none.
+    /// The address that was read.
     pub endpoint: Option<String>,
     pub fingerprint: String,
     pub blobs: BTreeMap<String, String>,

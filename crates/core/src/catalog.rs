@@ -25,6 +25,13 @@ fn format_error(error: impl std::fmt::Display) -> AppError {
 }
 
 impl Source {
+    /// Whether the entries of one day form one note.
+    pub fn groups_daily(&self) -> bool {
+        self.product_filter
+            .as_ref()
+            .is_some_and(|filter| filter.group_daily)
+    }
+
     /// Returns true when two sources describe the same fetch endpoint
     /// (adapter, url/repo, selectors, and product filter).
     pub fn same_endpoint(&self, other: &Self) -> bool {

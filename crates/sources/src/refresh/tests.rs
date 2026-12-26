@@ -661,26 +661,6 @@ async fn a_changed_filter_keeps_regenerated_files_pending() {
 }
 
 #[tokio::test]
-async fn an_unchanged_directory_records_its_endpoint_once_after_an_upgrade() {
-    let server = MockServer::start().await;
-    let service = service(&server, Adapter::GithubDirChangelogs);
-    let files = versions(1..=3);
-    refresh_directory(&service, &server, 0, &files).await;
-    let recorded = || lock(&service.db).ingestions().unwrap().remove("first");
-    let mut receipt = recorded().unwrap();
-    assert_eq!(receipt.endpoint.take(), Some(endpoint(&server).to_string()));
-    lock(&service.db)
-        .commit_ingestion("first", &[], &receipt, at(0), None)
-        .unwrap();
-    let downloaded = refresh_directory(&service, &server, 15, &files).await;
-    assert!(downloaded.is_empty());
-    assert_eq!(
-        recorded().unwrap().endpoint,
-        Some(endpoint(&server).to_string())
-    );
-}
-
-#[tokio::test]
 async fn a_first_sync_stores_the_newest_undated_directory_files() {
     // One file more than a first sync stores, in listing order.
     for versions in [Vec::from_iter(1..=6), vec![10, 11, 6, 7, 8, 9]] {
@@ -1934,48 +1914,27 @@ async fn a_reworded_bullet_with_its_own_id_replaces_the_old_one() {
 }
 
 #[tokio::test]
-async fn a_record_that_knows_bullets_by_address_still_works() {
-    let body = |text: &str| format!("<ul><li>{text}</li></ul>");
+async fn a_new_parser_keeps_the_record_of_a_day() {
+    let server = MockServer::start().await;
+    let service = daily_service(&server).await;
     let (a, b) = ((17, "a", FIRST), (17, "b", SECOND));
-    // All bullets link to the heading, or each has its own address.
-    for (feed, anchors) in [
-        (heading_feed as fn(&[_]) -> String, ["december-17"; 2]),
-        (daily_feed, ["a", "b"]),
-    ] {
-        let server = MockServer::start().await;
-        let service = daily_service(&server).await;
-        read_daily(&service, &server, 1, feed(&[a, b])).await;
-        {
-            let mut db = lock(&service.db);
-            let source = db.catalog().unwrap().sources.remove(0);
-            let mut receipt = db.ingestions().unwrap().remove("first").unwrap();
-            let url = source.fetch_url().unwrap();
-            let old = config(&source, &url, PARSER_REVISION - 1).unwrap();
-            receipt.fingerprint = format!("{old}:validator");
-            let address = |anchor| format!("https://example.org/notes#{anchor}");
-            let record = [
-                (address(anchors[0]), body(FIRST)),
-                (address(anchors[1]), body(SECOND)),
-            ];
-            let day = receipt.blobs.values_mut().next().unwrap();
-            *day = serde_json::to_string(&record).unwrap();
-            db.commit_ingestion("first", &[], &receipt, at(0), None)
-                .unwrap();
-        }
-        read_daily(&service, &server, 2, feed(&[NEWS, a])).await;
-        assert_eq!(stored_day(&service, 17), format!("{FIRST} {SECOND}"));
-        // The upgraded record is complete: a correction can still make the note shorter.
-        let short = (17, "a", "Winter hours.");
-        read_daily(&service, &server, 3, feed(&[NEWS, short])).await;
-        assert_eq!(stored_day(&service, 17), format!("Winter hours. {SECOND}"));
-        // The one that is gone cannot pass for a new one at the same address.
-        let late = (17, "late", THIRD);
-        read_daily(&service, &server, 4, feed(&[NEWS, late])).await;
-        assert_eq!(
-            stored_day(&service, 17),
-            format!("{THIRD} Winter hours. {SECOND}")
-        );
+    read_daily(&service, &server, 1, daily_feed(&[a, b])).await;
+    {
+        let mut db = lock(&service.db);
+        let source = db.catalog().unwrap().sources.remove(0);
+        let mut receipt = db.ingestions().unwrap().remove("first").unwrap();
+        let url = source.fetch_url().unwrap();
+        let old = config(&source, &url, PARSER_REVISION - 1).unwrap();
+        receipt.fingerprint = format!("{old}:validator");
+        db.commit_ingestion("first", &[], &receipt, at(0), None)
+            .unwrap();
     }
+    read_daily(&service, &server, 2, daily_feed(&[NEWS, a])).await;
+    assert_eq!(stored_day(&service, 17), format!("{FIRST} {SECOND}"));
+    // The record is complete, so a correction can still make the note shorter.
+    let short = (17, "a", "Winter hours.");
+    read_daily(&service, &server, 3, daily_feed(&[NEWS, short])).await;
+    assert_eq!(stored_day(&service, 17), format!("Winter hours. {SECOND}"));
 }
 
 #[tokio::test]

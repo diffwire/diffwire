@@ -658,15 +658,10 @@ fn plan(
                 .any(|revision| self::config(&source, &url, revision).is_ok_and(|old| old == prior))
         });
         let recorded = previous.blobs.clone();
-        // Older receipts have no endpoint, but their settings include it.
-        let same_endpoint =
-            same_config || reparsed || previous.endpoint.as_deref() == Some(url.as_str());
+        let same_endpoint = previous.endpoint.as_deref() == Some(url.as_str());
         if !same_config {
             previous.blobs.clear();
         }
-        // An unchanged listing stores no receipt, so read it once to record the endpoint.
-        let lacks_endpoint =
-            source.adapter == Adapter::GithubDirChangelogs && previous.endpoint.is_none();
         let group = groups.entry(url.clone()).or_insert_with(|| Group {
             cache: caches.remove(url.as_str()),
             url,
@@ -676,11 +671,10 @@ fn plan(
             paging_failure: None,
         });
         // A validator is usable only when every due parser consumed that exact representation.
-        if lacks_endpoint
-            || group
-                .cache
-                .as_ref()
-                .is_some_and(|validators| previous.fingerprint != fingerprint(&config, validators))
+        if group
+            .cache
+            .as_ref()
+            .is_some_and(|validators| previous.fingerprint != fingerprint(&config, validators))
         {
             group.cache = None;
         }
