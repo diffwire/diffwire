@@ -63,3 +63,44 @@ codegen-units = 16
 # To step through code in a debugger, set CARGO_PROFILE_DEV_DEBUG=2.
 [profile.dev]
 debug = false
+
+# Tests feed huge hostile pages to these crates, which are very slow without optimisation.
+# Optimising every dependency makes a first build slower and these tests no faster.
+[profile.dev.package.ammonia]
+opt-level = 2
+[profile.dev.package.cssparser]
+opt-level = 2
+[profile.dev.package.ego-tree]
+opt-level = 2
+[profile.dev.package.feed-rs]
+opt-level = 2
+[profile.dev.package.html5ever]
+opt-level = 2
+[profile.dev.package.htmd]
+opt-level = 2
+[profile.dev.package.libsqlite3-sys]
+opt-level = 2
+[profile.dev.package.markup5ever]
+opt-level = 2
+[profile.dev.package.markup5ever_rcdom]
+opt-level = 2
+[profile.dev.package.memchr]
+opt-level = 2
+[profile.dev.package.percent-encoding]
+opt-level = 2
+[profile.dev.package.pulldown-cmark]
+opt-level = 2
+[profile.dev.package.quick-xml]
+opt-level = 2
+[profile.dev.package.regex-automata]
+opt-level = 2
+[profile.dev.package.scraper]
+opt-level = 2
+[profile.dev.package.selectors]
+opt-level = 2
+[profile.dev.package.tendril]
+opt-level = 2
+[profile.dev.package.url]
+opt-level = 2
+[profile.dev.package.diffwire-core]
+opt-level = 1
