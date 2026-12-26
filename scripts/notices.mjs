@@ -22,7 +22,6 @@ const holders = {
   "webview2-com": "2021 Bill Avery",
   "webview2-com-macros": "2021 Bill Avery",
   "webview2-com-sys": "2021 Bill Avery",
-  "marked-shiki": "Beni Arisandi",
 };
 const sameText = {
   "alloc-stdlib": "alloc-no-stdlib",

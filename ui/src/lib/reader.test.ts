@@ -79,8 +79,6 @@ function detail(id: string): ReleaseDetail {
   return {
     id,
     official: true,
-    first_seen_at: at,
-    read_at: at,
     release: {
       source_id: source.id,
       external_id: id,

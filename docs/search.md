@@ -14,7 +14,7 @@ Release search uses SQLite FTS5 (`releases_fts`, migration `008_search_index.sql
 
 ## Shared Term Rules (Rust & TypeScript)
 
-Implemented in `crates/core/src/search.rs` (`parse_search_terms` / `fts5_query`) and `ui/src/lib/markdown.ts` (`parseSearchTerms` / `searchPrefixPattern`):
+Implemented in `crates/core/src/search.rs` (`fts5_query`) and `ui/src/lib/markdown.ts` (`parseSearchTerms` / `searchPrefixPattern`):
 
 1. Split input on whitespace; strip `'` and `’` (falling back to the raw token if empty); double-quote every term as a literal prefix (`"term"*`) joined with `AND` so FTS5 operators (`OR`, `NOT`, `NEAR`, `*`, `col:x`) stay plain text. Leave out terms without a letter, digit, `+` or `#` (such as `&` or a dash), which the index does not hold, unless the search has nothing else.
 2. When a term starts with a digit or `v`+digit, expand strictly within that term to match both bare and `v`-prefixed forms (`("0.1.17"* OR "v0.1.17"*)`).
