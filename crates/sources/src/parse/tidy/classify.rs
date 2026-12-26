@@ -1453,6 +1453,8 @@ fn classify_item(
 
     let mut dev_kind: Option<TidySectionKind> = None;
     let mut explicit_kind: Option<TidySectionKind> = None;
+    // Marks cut from the text, which must still show if they don't decide the section.
+    let mut marks: Vec<(TidySectionKind, &str)> = Vec::new();
     let mut restructured = leading_pr.is_some();
     let mut verb_probe_override: Option<String> = None;
 
@@ -1466,8 +1468,10 @@ fn classify_item(
                 "breaking" | "breaking change" | "breaking changes"
             ) {
                 explicit_kind.get_or_insert(TidySectionKind::BreakingChanges);
+                marks.push((TidySectionKind::BreakingChanges, "Breaking"));
             } else if matches!(lower.as_str(), "security" | "security fix") {
                 explicit_kind.get_or_insert(TidySectionKind::Security);
+                marks.push((TidySectionKind::Security, "Security"));
             } else {
                 push_unique_tag(&mut tags, &inner_str);
             }
@@ -1482,6 +1486,7 @@ fn classify_item(
         {
             let is_breaking = caps.get(2).is_some() || caps.get(4).is_some();
             dev_kind = Some(if is_breaking {
+                marks.push((TidySectionKind::BreakingChanges, "Breaking"));
                 TidySectionKind::BreakingChanges
             } else {
                 map_dev_type(kind_word.as_str())
@@ -1587,6 +1592,12 @@ fn classify_item(
             .or_else(|| classify_announcement(verb_target))
             .unwrap_or(TidySectionKind::OtherChanges)
     };
+
+    for (marked, label) in marks {
+        if marked != kind {
+            push_unique_tag(&mut tags, label);
+        }
+    }
 
     let final_first = if let Some(pr) = leading_pr {
         if text.contains(&pr) {

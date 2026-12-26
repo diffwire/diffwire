@@ -24,17 +24,21 @@ fn detect_from_version(version: &str) -> Option<ReleaseChannel> {
         })
 }
 
-fn detect_from_title_version(title: &str) -> Option<ReleaseChannel> {
-    for token in title.split_whitespace() {
-        let trimmed =
-            token.trim_matches(|ch: char| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
-        if starts_with_version(trimmed.strip_prefix(['v', 'V']).unwrap_or(trimmed))
-            && let Some(channel) = detect_from_version(trimmed)
-        {
-            return Some(channel);
-        }
+fn detect_from_title_version(title: &str, version: Option<&str>) -> Option<ReleaseChannel> {
+    let versions: Vec<_> = title
+        .split_whitespace()
+        .map(|token| {
+            let token =
+                token.trim_matches(|ch| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
+            token.strip_prefix(['v', 'V']).unwrap_or(token)
+        })
+        .filter(|token| starts_with_version(token))
+        .collect();
+    // The title names this release itself, so any other version is another build's.
+    if version.is_some_and(|version| versions.contains(&version)) {
+        return None;
     }
-    None
+    versions.into_iter().find_map(detect_from_version)
 }
 
 impl ReleaseChannel {
@@ -43,7 +47,7 @@ impl ReleaseChannel {
     pub fn detect(version: Option<&str>, title: &str, github_prerelease: bool) -> Self {
         version
             .and_then(detect_from_version)
-            .or_else(|| detect_from_title_version(title))
+            .or_else(|| detect_from_title_version(title, version))
             .unwrap_or(if github_prerelease {
                 Self::Prerelease
             } else {

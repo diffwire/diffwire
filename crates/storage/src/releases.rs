@@ -296,7 +296,7 @@ pub(crate) fn ingest_releases(
             visible += 1;
             visible <= FIRST_SYNC_RELEASES
         });
-        write_releases(tx, &releases, at, None, &receipt.partial_days)?;
+        write_releases(tx, &releases, at, None, receipt, true)?;
         trim_source(tx, source_id)?;
         tx.execute(
             "UPDATE releases SET read_at=? WHERE source_id=?",
@@ -343,7 +343,7 @@ pub(crate) fn ingest_releases(
         }
     }
     limit_repeats(&mut releases);
-    let inserted = write_releases(tx, &releases, at, baseline.as_ref(), &receipt.partial_days)?;
+    let inserted = write_releases(tx, &releases, at, baseline.as_ref(), receipt, false)?;
     trim_source(tx, source_id)?;
     Ok(inserted
         .into_iter()
@@ -430,9 +430,13 @@ fn release_id(release: &Release) -> String {
 }
 
 impl Database {
+    /// For tests: store releases without a check. The first ones count as a first sync.
     pub fn upsert_releases(&mut self, releases: &[Release], at: Timestamp) -> Result<()> {
         let tx = self.0.transaction()?;
-        write_releases(&tx, releases, at, None, &HashSet::new())?;
+        let first_sync = tx.query_row("SELECT NOT EXISTS(SELECT 1 FROM releases)", [], |row| {
+            row.get(0)
+        })?;
+        write_releases(&tx, releases, at, None, &Ingestion::default(), first_sync)?;
         tx.commit()?;
         Ok(())
     }
@@ -443,26 +447,11 @@ fn write_releases(
     releases: &[Release],
     at: Timestamp,
     baseline: Option<&Baseline>,
-    partial_days: &HashSet<String>,
+    receipt: &Ingestion,
+    first_sync: bool,
 ) -> Result<Vec<ReleaseChannel>> {
     let first_seen_at = stamp(at);
     let mut inserted = Vec::new();
-    // Decide once, before inserting any row, even for mixed-source batches.
-    let estimated: HashSet<_> = releases
-        .iter()
-        .filter(|release| release.published_at_estimated)
-        .map(|release| &release.source_id)
-        .collect();
-    let initial: HashSet<String> = if estimated.is_empty() {
-        Default::default()
-    } else {
-        tx.prepare_cached(
-            "SELECT value FROM json_each(?) AS incoming
-              WHERE NOT EXISTS (SELECT 1 FROM releases WHERE source_id=incoming.value)",
-        )?
-        .query_map([serde_json::to_string(&estimated)?], |row| row.get(0))?
-        .collect::<rusqlite::Result<_>>()?
-    };
     {
         let mut find_external = tx.prepare_cached(
             "SELECT release_key, read_at IS NOT NULL FROM releases WHERE source_id = ?1 AND external_id = ?2",
@@ -607,10 +596,10 @@ fn write_releases(
                         release.content_hash,
                         first_seen_at,
                         release.published_at_estimated,
-                        release.published_at_estimated && initial.contains(&release.source_id),
+                        release.published_at_estimated && first_sync,
                         release.published_time_known,
                         release.github_body_at_limit,
-                        partial_days.contains(&release.external_id),
+                        receipt.partial_days.contains(&release.external_id),
                         gained
                     ],
                     |row| row.get(0),

@@ -60,14 +60,15 @@ pub struct Schedule {
 }
 
 impl Schedule {
-    pub fn new(
+    /// Pass the sources that are checked automatically. All of them share GitHub's limit.
+    pub fn new<'a>(
         poll: PollInterval,
-        sources: &[Source],
+        sources: impl IntoIterator<Item = &'a Source>,
         states: &HashMap<String, SyncState>,
         now: Timestamp,
     ) -> Self {
         let mut github = HashMap::new();
-        for source in sources.iter().filter(|source| source.followed) {
+        for source in sources.into_iter().filter(|source| source.followed) {
             if let Some(url) = github_url(source) {
                 // A time in the future means the clock was set back.
                 let last = last_checked(states.get(&source.id)).filter(|last| *last <= now);

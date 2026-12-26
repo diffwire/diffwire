@@ -251,10 +251,9 @@ impl RefreshService {
             let targets = db.refresh_targets(None)?;
             let states = states(&db)?;
             let sources = db.catalog()?.sources;
-            let schedule = Schedule::new(poll, &sources, &states, at);
-            Ok(sources
-                .iter()
-                .filter(|source| targets.contains(&source.id))
+            let polled = || sources.iter().filter(|source| targets.contains(&source.id));
+            let schedule = Schedule::new(poll, polled(), &states, at);
+            Ok(polled()
                 .filter_map(|source| schedule.wake_at(source, states.get(&source.id)))
                 .min())
         })
@@ -607,8 +606,9 @@ fn plan(
     force: bool,
     at: Timestamp,
 ) -> Result<(Vec<Group>, Vec<Event>)> {
+    let polled = db.refresh_targets(None)?;
     let targets = match scope {
-        Scope::All => db.refresh_targets(None)?,
+        Scope::All => polled.clone(),
         Scope::Category(id) => db.refresh_targets(Some(&id))?,
         Scope::Source(id) => [id].into(),
     };
@@ -619,7 +619,11 @@ fn plan(
     let mut receipts = db.ingestions()?;
     let mut states = states(db)?;
     let sources = db.catalog()?.sources;
-    let schedule = Schedule::new(poll, &sources, &states, at);
+    // A source opened by hand waits its turn too, even in a category that isn't followed.
+    let paced = sources
+        .iter()
+        .filter(|source| polled.contains(&source.id) || targets.contains(&source.id));
+    let schedule = Schedule::new(poll, paced, &states, at);
     let mut groups = HashMap::new();
     let mut skipped = Vec::new();
     for source in sources

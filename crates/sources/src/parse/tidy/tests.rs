@@ -1957,3 +1957,34 @@ fn an_avatar_without_an_address_is_still_a_credit() {
         Some("[@alice](https://github.com/alice)")
     );
 }
+
+#[test]
+fn a_security_or_breaking_mark_is_shown_when_another_section_wins() {
+    for (raw, expected, tags) in [
+        (
+            "## Changes\n\n- [Security] fix: escape HTML in titles\n",
+            TidySectionKind::Fixed,
+            &["Security"][..],
+        ),
+        (
+            "## Bug fixes\n\n- [Breaking] Renamed the config key\n",
+            TidySectionKind::Fixed,
+            &["Breaking"],
+        ),
+        (
+            "## Bug fixes\n\n- fix(api)!: rename the config key\n",
+            TidySectionKind::Fixed,
+            &["api", "Breaking"],
+        ),
+        // The section already says it.
+        (
+            "## Changes\n\n- [Security] Escape HTML in titles\n",
+            TidySectionKind::Security,
+            &[],
+        ),
+    ] {
+        let tidy = tidy_markdown(raw, "v1.0.0", Some("1.0.0"));
+        let section = find_section(&tidy, expected).unwrap();
+        assert_eq!(section.items[0].tags, tags, "{raw}");
+    }
+}

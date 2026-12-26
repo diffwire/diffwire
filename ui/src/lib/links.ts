@@ -46,8 +46,9 @@ const FILE_EXTENSIONS = new Set([
   "zip",
 ]);
 
+// Any script, as other alphabets have letters that look like Latin ones.
 const BARE_DOMAIN_RE =
-  /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)([:/?#].*)?$/i;
+  /^([\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?)+)([:/?#].*)?$/u;
 
 function normalizeDomain(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
@@ -77,9 +78,14 @@ export function extractTextDomain(raw: string): string | null {
   const rest = match[2] ?? "";
   const labels = host.split(".");
   const tld = labels[labels.length - 1].toLowerCase();
-  if (!/^[a-z]{2,}$/.test(tld)) return null;
+  if (!/^(?:[\p{L}\p{M}]{2,}|xn--.+)$/u.test(tld)) return null;
   if (!rest && labels.length === 2 && FILE_EXTENSIONS.has(tld)) return null;
-  return normalizeDomain(host);
+  try {
+    // Writes other alphabets as `xn--`, the way link addresses have them.
+    return normalizeDomain(new URL(`https://${host}`).hostname);
+  } catch {
+    return normalizeDomain(host);
+  }
 }
 
 export type LinkCheckResult =

@@ -405,6 +405,21 @@ fn release_channel_detection_from_version_title_and_github_flag() {
         ),
         (None, "App Dev Build 2026-12-19", false, Stable),
         (None, "v1.5 Beta 2", false, Stable),
+        // An older build that the title mentions does not count, but the title still decides
+        // when the version was read without its suffix, or isn't a number.
+        (
+            Some("2.0.0"),
+            "v2.0.0: changes since 2.0.0-rc.1",
+            false,
+            Stable,
+        ),
+        (Some("2.0.0"), "App 2.0.0rc2", false, Rc),
+        (
+            Some("build-123"),
+            "build-123: App 2.0.0-beta.1",
+            false,
+            Beta,
+        ),
         // GitHub prerelease flag.
         (Some("1.4.0"), "v1.4.0", true, Prerelease),
         (Some("1.4.0-beta.1"), "v1.4.0-beta.1", true, Beta),

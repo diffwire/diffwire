@@ -59,6 +59,19 @@ it("requires confirmation for Custom sources and mismatched URL/domain link text
     checkNoteLink("https://evil.example", "clau\u200bde.ai", true).confirm,
   ).toBe(true);
 
+  // Look-alike letters: the first "a" is Cyrillic, then the one in the ending.
+  for (const shown of ["cl\u0430ude.ai", "cl\u0430ude.ai/login", "claude.\u0430i"]) {
+    expect(checkNoteLink("https://evil.example/", shown, true)).toMatchObject({
+      confirm: true,
+      reason: "mismatch",
+      shownDomain: expect.stringContaining("xn--"),
+    });
+  }
+  // The same address in both places, also with the accent as a separate character.
+  for (const shown of ["münchen.example", "www.mu\u0308nchen.example/de"]) {
+    expect(checkNoteLink("https://münchen.example/", shown, true).confirm).toBe(false);
+  }
+
   // Custom source always confirms, showing destination domain
   expect(
     checkNoteLink("https://example.org/release", "Read more", false),
