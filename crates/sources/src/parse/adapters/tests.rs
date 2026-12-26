@@ -335,7 +335,7 @@ fn batch_dedup_keeps_distinct_chatgpt_and_claude_code_releases() {
         &chatgpt.fetch_url().unwrap(),
         rss,
         &Files::default(),
-        Timestamp::UNIX_EPOCH,
+        test_now(),
     )
     .unwrap();
     assert_eq!(rows.len(), 2);
@@ -355,7 +355,7 @@ fn batch_dedup_keeps_distinct_chatgpt_and_claude_code_releases() {
         &claude.fetch_url().unwrap(),
         json,
         &Files::default(),
-        Timestamp::UNIX_EPOCH,
+        test_now(),
     )
     .unwrap();
     assert_eq!(rows.len(), 2);
@@ -581,6 +581,8 @@ fn heading_split_parses_deepseek_copilot_and_xai_fixtures() {
     assert!(!rows[0].published_at_estimated);
     assert!(rows[0].url.ends_with("#december-15-2026"));
     assert!(rows[0].body_plain.contains("Microsoft 365 admin center"));
+    assert!(!rows[0].body_plain.contains("rain gauge"));
+    assert!(rows[1].body_plain.contains("rain gauge"));
 
     let xai = find("xai-api");
     let rows = parse(

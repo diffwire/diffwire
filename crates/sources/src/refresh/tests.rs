@@ -49,7 +49,9 @@ async fn redirect_hops_are_validated_before_transport() {
             .expect(1)
             .mount(&server)
             .await;
-        assert!(client().get(&endpoint(&server), None, at(0)).await.is_err());
+        let result = client().get(&endpoint(&server), None, at(0)).await;
+        // The address itself is refused, before the check for local hosts.
+        assert_eq!(result.err().unwrap().status, Status::ParseError);
         assert_eq!(server.received_requests().await.unwrap().len(), 2);
     }
 }
@@ -951,14 +953,22 @@ async fn attempt_timeout_can_retry_before_deadline() {
 async fn refresh_prunes_releases_older_than_retention_window() {
     let server = MockServer::start().await;
     let service = service(&server, Adapter::GithubChangelog);
-    let body = "## 2.0.0 - 2026-11-01\nRecent\n## 1.0.0 - 2025-10-01\nExpired\n";
-    mount(&server, Response::new(200).set_body_string(body)).await;
-    let now: Timestamp = "2026-12-19T12:00:00Z".parse().unwrap();
-    service.refresh_all(true, now).await.unwrap();
-    let db = lock(&service.db);
-    let rows = db.feed(&FeedFilter::default()).unwrap().rows;
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].external_id, "2.0.0");
+    // The first release is stored while it is recent, and has expired by the second refresh.
+    for (now, id, day) in [
+        ("2026-06-01T12:00:00Z", "1.0.0", "2025-10-01"),
+        ("2026-12-19T12:00:00Z", "2.0.0", "2026-11-01"),
+    ] {
+        server.reset().await;
+        let body = format!("## {id} - {day}\nNotes\n");
+        mount(&server, Response::new(200).set_body_string(body)).await;
+        service
+            .refresh_all(true, now.parse().unwrap())
+            .await
+            .unwrap();
+        let rows = lock(&service.db).feed(&FeedFilter::default()).unwrap().rows;
+        let ids: Vec<_> = rows.iter().map(|row| row.external_id.as_str()).collect();
+        assert_eq!(ids, [id]);
+    }
 }
 
 #[tokio::test]
@@ -1351,6 +1361,11 @@ mod first_sync_paging {
         service
     }
 
+    /// Every request, including those for pages that no test set up.
+    async fn requests(server: &MockServer) -> usize {
+        server.received_requests().await.unwrap().len()
+    }
+
     fn titles(service: &RefreshService, search: &str) -> usize {
         let db = lock(&service.db);
         db.feed(&FeedFilter {
@@ -1387,6 +1402,7 @@ mod first_sync_paging {
             .await
             .unwrap();
         assert_eq!(lock(&service.db).unread_counts().unwrap().total_unread, 0);
+        assert_eq!(requests(&server).await, 3);
     }
 
     #[tokio::test]
@@ -1407,6 +1423,7 @@ mod first_sync_paging {
                 .rows
                 .is_empty()
         );
+        assert_eq!(requests(&server).await, 3);
     }
 
     #[tokio::test]
@@ -1466,6 +1483,7 @@ mod first_sync_paging {
                 .len(),
             2
         );
+        assert_eq!(requests(&server).await, 1);
     }
 
     #[tokio::test]

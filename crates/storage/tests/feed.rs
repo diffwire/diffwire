@@ -507,7 +507,9 @@ fn anchor_migration_updates_existing_row_preserving_read_state_and_keeps_distinc
     chat_b.body_plain = "Business rollout.".into();
     chat_b.content_hash = "hash-business".into();
 
-    db.upsert_releases(&[chat_a, chat_b], at(400)).unwrap();
+    // In one batch, both being listed would keep them apart whatever their text.
+    db.upsert_releases(&[chat_a], at(400)).unwrap();
+    db.upsert_releases(&[chat_b], at(500)).unwrap();
     let b_rows = db
         .feed(&FeedFilter {
             source_id: Some("b".into()),

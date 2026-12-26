@@ -1611,7 +1611,7 @@ fn only_exact_opening_publication_day_is_redundant() {
         None,
         day,
     );
-    assert_eq!(all_items(&tidy).len(), 1);
+    assert_eq!(section_kinds(&tidy), [TidySectionKind::Fixed]);
     assert!(all_item_texts(&tidy)[0].contains("effective 2026-12-18"));
     for keep in ["2026-12-17", "2026-12-18 changes", "Text\n\n2026-12-18"] {
         assert_eq!(strip_publication_day(keep, day), keep);
@@ -1622,7 +1622,7 @@ fn only_exact_opening_publication_day_is_redundant() {
         "Other",
         Some("7.10.0"),
     );
-    assert_eq!(all_items(&tidy).len(), 1);
+    assert!(all_items(&tidy)[0].tags.is_empty());
 }
 
 #[test]
