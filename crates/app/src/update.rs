@@ -437,20 +437,16 @@ mod tests {
     }
 
     /// Runs a full check and download against the mock server, returning the events.
-    async fn run(
-        app: &tauri::App<MockRuntime>,
-        server: &MockServer,
-        updates: &Updates,
-    ) -> (Result<(), UpdateError>, Vec<UpdateStatus>) {
-        run_within(app, server, updates, DOWNLOAD_TIMEOUT).await
+    async fn run(server: &MockServer) -> (Updates, Result<(), UpdateError>, Vec<UpdateStatus>) {
+        run_within(server, DOWNLOAD_TIMEOUT).await
     }
 
     async fn run_within(
-        app: &tauri::App<MockRuntime>,
         server: &MockServer,
-        updates: &Updates,
         limit: Duration,
-    ) -> (Result<(), UpdateError>, Vec<UpdateStatus>) {
+    ) -> (Updates, Result<(), UpdateError>, Vec<UpdateStatus>) {
+        let app = app();
+        let updates = Updates::default();
         let updater = app
             .updater_builder()
             .endpoints(vec![
@@ -470,15 +466,14 @@ mod tests {
             Ok(None) => Ok(()),
             Err(error) => Err(error),
         };
-        (result, events.into_inner().unwrap())
+        let events = events.into_inner().unwrap();
+        (updates, result, events)
     }
 
     #[tokio::test]
     async fn verified_update_is_ready_to_restart() {
-        let app = app();
         let server = server(SIGNED_VERSION, PAYLOAD).await;
-        let updates = Updates::default();
-        let (result, events) = run(&app, &server, &updates).await;
+        let (updates, result, events) = run(&server).await;
         result.unwrap();
         assert_eq!(
             events,
@@ -495,10 +490,8 @@ mod tests {
 
     #[tokio::test]
     async fn tampered_installer_is_discarded() {
-        let app = app();
         let server = server(SIGNED_VERSION, b"Diffwire tampered installer").await;
-        let updates = Updates::default();
-        let (result, events) = run(&app, &server, &updates).await;
+        let (updates, result, events) = run(&server).await;
         result.unwrap();
         assert!(matches!(
             events.last(),
@@ -513,14 +506,12 @@ mod tests {
 
     #[tokio::test]
     async fn stalled_download_fails_and_can_be_retried() {
-        let app = app();
         let stalled = ResponseTemplate::new(200)
             .set_body_bytes(PAYLOAD)
             .set_delay(Duration::from_secs(60));
         let server = serve(SIGNED_VERSION, stalled).await;
-        let updates = Updates::default();
         let limit = Duration::from_millis(200);
-        let (result, events) = run_within(&app, &server, &updates, limit).await;
+        let (updates, result, events) = run_within(&server, limit).await;
         result.unwrap();
         assert!(matches!(
             events.last(),
@@ -532,10 +523,8 @@ mod tests {
 
     #[tokio::test]
     async fn manifest_version_must_match_the_signed_version() {
-        let app = app();
         let server = server("9.9.10", PAYLOAD).await;
-        let updates = Updates::default();
-        let (_, events) = run(&app, &server, &updates).await;
+        let (updates, _, events) = run(&server).await;
         assert!(matches!(
             events.last(),
             Some(UpdateStatus::Failed { version, message })
@@ -546,20 +535,16 @@ mod tests {
 
     #[tokio::test]
     async fn older_or_equal_release_is_up_to_date() {
-        let app = app();
         let server = server("0.1.0", PAYLOAD).await;
-        let updates = Updates::default();
-        let (result, events) = run(&app, &server, &updates).await;
+        let (_, result, events) = run(&server).await;
         result.unwrap();
         assert_eq!(events, [UpdateStatus::Checking, UpdateStatus::UpToDate]);
     }
 
     #[tokio::test]
     async fn missing_manifest_fails_quietly_back_to_idle() {
-        let app = app();
         let server = MockServer::start().await;
-        let updates = Updates::default();
-        let (result, events) = run(&app, &server, &updates).await;
+        let (_, result, events) = run(&server).await;
         assert!(result.unwrap_err().message().contains("Could not read"));
         assert_eq!(events, [UpdateStatus::Checking, UpdateStatus::Idle]);
     }

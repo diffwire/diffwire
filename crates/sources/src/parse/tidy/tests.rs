@@ -1,6 +1,6 @@
 use super::*;
 use crate::parse::adapters::{self, Files};
-use diffwire_core::{Catalog, TidyItem, TidySection, TidySectionKind};
+use diffwire_core::{Catalog, Source, TidyItem, TidySection, TidySectionKind};
 use jiff::Timestamp;
 
 fn find_section(tidy: &TidyNotes, kind: TidySectionKind) -> Option<&TidySection> {
@@ -37,6 +37,15 @@ fn count_top_level_bullets(md: &str) -> usize {
         }
     }
     count
+}
+
+/// A bundled source and what it reads from this page.
+fn fixture(id: &str, raw: &str, files: &Files) -> (Source, Vec<Release>) {
+    let sources = Catalog::bundled().unwrap().sources;
+    let source = sources.into_iter().find(|s| s.id == id).unwrap();
+    let url = source.fetch_url().unwrap();
+    let rows = adapters::parse(&source, &url, raw, files, Timestamp::UNIX_EPOCH).unwrap();
+    (source, rows)
 }
 
 #[test]
@@ -630,58 +639,47 @@ fn area_headings_become_tags_or_publisher_sections() {
 
 #[test]
 fn tidies_all_bundled_source_fixtures_safely_and_losslessly() {
-    let catalog = Catalog::bundled().unwrap();
-    let cases: &[(&str, &str)] = &[
+    let none = Files::default();
+    for (id, raw, title) in [
         (
             "claude-code",
             include_str!("../../../tests/fixtures/claude-code.json"),
+            "2.1.352",
         ),
         (
             "antigravity-cli",
             include_str!("../../../tests/fixtures/antigravity-cli.json"),
+            "1.6.0",
         ),
         (
             "t3code",
             include_str!("../../../tests/fixtures/t3code.json"),
+            "0.1.17-nightly.20261217.6386",
         ),
-        ("orca", include_str!("../../../tests/fixtures/orca.json")),
+        (
+            "orca",
+            include_str!("../../../tests/fixtures/orca.json"),
+            "1.4.313",
+        ),
         (
             "grok-bot",
             include_str!("../../../tests/fixtures/grok-bot.html"),
+            "Tea timers, a paper calendar, and quieter bells",
         ),
         (
             "chatgpt",
             include_str!("../../../tests/fixtures/chatgpt.xml"),
+            "Choose more than one paper size for a notebook",
         ),
-        ("codex", include_str!("../../../tests/fixtures/codex.html")),
-    ];
-    let mut expected_titles: Vec<(&str, &str)> = vec![
-        ("claude-code", "2.1.352"),
-        ("antigravity-cli", "1.6.0"),
-        ("t3code", "0.1.17-nightly.20261217.6386"),
-        ("orca", "1.4.313"),
         (
-            "grok-bot",
-            "Tea timers, a paper calendar, and quieter bells",
+            "codex",
+            include_str!("../../../tests/fixtures/codex.html"),
+            "0.179.0",
         ),
-        ("chatgpt", "Choose more than one paper size for a notebook"),
-        ("codex", "0.179.0"),
-    ];
-    for (id, raw) in cases {
-        let source = catalog.sources.iter().find(|s| s.id == *id).unwrap();
-        let rows = adapters::parse(
-            source,
-            &source.fetch_url().unwrap(),
-            raw,
-            &Files::default(),
-            Timestamp::UNIX_EPOCH,
-        )
-        .unwrap();
+    ] {
+        let (source, rows) = fixture(id, raw, &none);
         let first = tidy_release_with_source(&rows[0], Some(&source.name));
-        if let Some(pos) = expected_titles.iter().position(|(k, _)| k == id) {
-            let (_, expected) = expected_titles.remove(pos);
-            assert_eq!(first.title, expected, "tidy title for {id}");
-        }
+        assert_eq!(first.title, title, "tidy title for {id}");
         for row in &rows {
             let tidy = tidy_release_with_source(row, Some(&source.name));
             assert!(!tidy.sections.is_empty(), "empty tidy sections for {id}");
@@ -694,19 +692,14 @@ fn tidies_all_bundled_source_fixtures_safely_and_losslessly() {
             );
         }
     }
-    assert!(expected_titles.is_empty());
 
     // Grok Bot dedicated full changelog fixture: maps New / Improved / Fixed / Removed
     // and extracts single & multi version chips into area tags.
-    let grok_bot = catalog.sources.iter().find(|s| s.id == "grok-bot").unwrap();
-    let gb_rows = adapters::parse(
-        grok_bot,
-        &grok_bot.fetch_url().unwrap(),
+    let (grok_bot, gb_rows) = fixture(
+        "grok-bot",
         include_str!("../../../tests/fixtures/grok-bot.html"),
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+        &none,
+    );
     let gb_tidy = tidy_release_with_source(&gb_rows[0], Some(&grok_bot.name));
     assert_eq!(
         section_kinds(&gb_tidy),
@@ -736,24 +729,16 @@ fn tidies_all_bundled_source_fixtures_safely_and_losslessly() {
 
     // Antigravity IDE with hydrated accordion details:
     // Highlights intro + 5 "Feature: Added ..." promoted to New Features + 1 Updated in Improved + 3 Fixed.
-    let ide = catalog
-        .sources
-        .iter()
-        .find(|s| s.id == "antigravity-ide")
-        .unwrap();
     let mut ide_files = Files::default();
     ide_files.details.insert(
         "ide".into(),
         include_str!("../../../tests/fixtures/antigravity-ide-details.json").into(),
     );
-    let ide_rows = adapters::parse(
-        ide,
-        &ide.fetch_url().unwrap(),
+    let (ide, ide_rows) = fixture(
+        "antigravity-ide",
         include_str!("../../../tests/fixtures/antigravity-ide.html"),
         &ide_files,
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+    );
     let ide_tidy = tidy_release_with_source(&ide_rows[0], Some(&ide.name));
     assert_eq!(
         section_kinds(&ide_tidy),
@@ -810,33 +795,24 @@ fn tidies_all_bundled_source_fixtures_safely_and_losslessly() {
     assert_eq!(ide_tidy.title, ide_rows[0].title);
 
     // Codex fixture: flat bullet with unclear verb "Press ..." -> Other Changes, has_changes = true.
-    let codex = catalog.sources.iter().find(|s| s.id == "codex").unwrap();
-    let codex_rows = adapters::parse(
-        codex,
-        &codex.fetch_url().unwrap(),
+    let (codex, codex_rows) = fixture(
+        "codex",
         include_str!("../../../tests/fixtures/codex.html"),
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+        &none,
+    );
     let codex_tidy = tidy_release_with_source(&codex_rows[0], Some(&codex.name));
     assert_eq!(
         section_kinds(&codex_tidy),
         vec![TidySectionKind::OtherChanges]
     );
     assert!(codex_tidy.has_changes);
-    assert_eq!(codex_tidy.title, "0.179.0");
 
     // ChatGPT plain prose fixture: single Highlights prose paragraph, has_changes = false.
-    let chatgpt = catalog.sources.iter().find(|s| s.id == "chatgpt").unwrap();
-    let chatgpt_rows = adapters::parse(
-        chatgpt,
-        &chatgpt.fetch_url().unwrap(),
+    let (chatgpt, chatgpt_rows) = fixture(
+        "chatgpt",
         include_str!("../../../tests/fixtures/chatgpt.xml"),
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+        &none,
+    );
     let chatgpt_tidy = tidy_release_with_source(&chatgpt_rows[0], Some(&chatgpt.name));
     assert_eq!(
         section_kinds(&chatgpt_tidy),
@@ -1300,18 +1276,9 @@ fn linked_sibling_sections_are_not_developer_appendices() {
 
 #[test]
 fn partial_changes_requires_cutoff_and_shortfall() {
-    let fixture: serde_json::Value =
-        serde_json::from_str(include_str!("../../../tests/fixtures/t3code.json")).unwrap();
-    let banner = fixture[0]["body"].as_str().unwrap();
-    let note = format!(
-        "{banner}\n\n## Headline features\n- Live worktree switcher\n\n## What's Changed\n* feat: split diff\n* chore: lockfile\n* fix: Estimated Electron C"
-    );
-    assert_eq!(tidy_markdown(&note, "", None).partial_changes, None);
-    let clipped = note.replace(
-        "split diff",
-        &"x".repeat(124_999 - note.chars().count() + 10),
-    );
-    let tidy = tidy_article(&clipped, "", None, None, true, None, None);
+    let note = "**v0.1.17-nightly** · 123 changes from 27 contributors\n\n## Headline features\n- Live worktree switcher\n\n## What's Changed\n* feat: split diff\n* chore: lockfile\n* fix: Estimated Electron C";
+    assert_eq!(tidy_markdown(note, "", None).partial_changes, None);
+    let tidy = tidy_article(note, "", None, None, true, None, None);
     assert_eq!(tidy.partial_changes, Some(3));
     assert!(
         all_items(&tidy)
@@ -1320,10 +1287,7 @@ fn partial_changes_requires_cutoff_and_shortfall() {
             .markdown
             .contains("Estimated Electron C")
     );
-    for complete in [
-        clipped.replace("123 changes", "3 changes"),
-        format!("{clipped}."),
-    ] {
+    for complete in [note.replace("123 changes", "3 changes"), format!("{note}.")] {
         assert_eq!(
             tidy_article(&complete, "", None, None, true, None, None).partial_changes,
             None
@@ -1333,20 +1297,11 @@ fn partial_changes_requires_cutoff_and_shortfall() {
 
 #[test]
 fn invisible_heading_permalinks_are_not_tags() {
-    let source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.id == "deepseek")
-        .unwrap();
-    let rows = adapters::parse(
-        &source,
-        &source.fetch_url().unwrap(),
+    let (_, rows) = fixture(
+        "deepseek",
         include_str!("../../../tests/fixtures/deepseek.html"),
         &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
+    );
     assert!(!rows.is_empty());
     for row in rows {
         let body = article_content(&row.body_markdown, &row.title, Some(&row.url));

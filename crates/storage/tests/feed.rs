@@ -14,6 +14,12 @@ fn ids(rows: impl IntoIterator<Item = ReleaseSummary>) -> BTreeSet<String> {
     rows.into_iter().map(|r| r.id).collect()
 }
 
+/// Stores what a refresh read, and returns how many are new.
+fn sync(db: &mut Database, rows: &[Release], time: jiff::Timestamp) -> usize {
+    db.commit_ingestion(&rows[0].source_id, rows, &Default::default(), time, None)
+        .unwrap()
+}
+
 #[test]
 fn nested_feed_and_counts_deduplicate_tags() {
     let mut db = populated();
@@ -736,7 +742,6 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
 #[test]
 fn first_sync_keeps_five_visible_read_notes_then_only_adds_new_releases() {
     let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
-    let receipt = Default::default();
     let mut rows: Vec<_> = (1..=30)
         .map(|i| {
             let mut r = note("a", &i.to_string(), i, &format!("historical{i}"));
@@ -746,21 +751,13 @@ fn first_sync_keeps_five_visible_read_notes_then_only_adds_new_releases() {
             r
         })
         .collect();
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(100), None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, &rows, at(100)), 0);
     let feed = db.feed(&FeedFilter::default()).unwrap().rows;
     assert_eq!(feed.len(), 5);
     assert_eq!(feed[0].published_at.0, at(25));
     assert_eq!(feed[4].published_at.0, at(21));
     assert!(feed.iter().all(|r| r.read_at.is_some()));
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(101), None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, &rows, at(101)), 0);
     assert_eq!(db.feed(&FeedFilter::default()).unwrap().rows.len(), 5);
     let mut settings = db.settings().unwrap();
     settings.show_prereleases = ShowPrereleases::On;
@@ -771,11 +768,7 @@ fn first_sync_keeps_five_visible_read_notes_then_only_adds_new_releases() {
     // Dated before the first-sync notes, yet never seen before.
     rows.push(note("a", "older", 0, "older"));
     rows.push(note("a", "new", 31, "latest"));
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(102), None)
-            .unwrap(),
-        2
-    );
+    assert_eq!(sync(&mut db, &rows, at(102)), 2);
     assert_eq!(db.unread_counts().unwrap().total_unread, 2);
     let feed = db.feed(&FeedFilter::default()).unwrap().rows;
     assert_eq!(feed.len(), 12);
@@ -793,33 +786,19 @@ fn changed_estimates_do_not_revive_initial_history() {
             r
         })
         .collect();
-    let receipt = Default::default();
-    db.commit_ingestion("a", &rows, &receipt, at(100), None)
-        .unwrap();
+    sync(&mut db, &rows, at(100));
     for r in &mut rows {
         r.published_at = WireTimestamp(at(101));
     }
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(101), None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, &rows, at(101)), 0);
     assert_eq!(db.feed(&FeedFilter::default()).unwrap().rows.len(), 5);
     let later = at(40000000);
     assert_eq!(db.prune_expired(later).unwrap(), 5);
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, later, None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, &rows, later), 0);
     assert!(db.feed(&FeedFilter::default()).unwrap().rows.is_empty());
     let mut new = rows[0].clone();
     new.external_id = "new".into();
-    assert_eq!(
-        db.commit_ingestion("a", &[new], &receipt, later, None)
-            .unwrap(),
-        1
-    );
+    assert_eq!(sync(&mut db, &[new], later), 1);
 }
 
 #[test]
@@ -828,19 +807,10 @@ fn legacy_cache_is_unchanged_until_deleted_and_readded() {
     let rows: Vec<_> = (1..=15)
         .map(|i| note("a", &format!("extra{i}"), i, "extra"))
         .collect();
-    let receipt = Default::default();
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(100), None)
-            .unwrap(),
-        15
-    );
+    assert_eq!(sync(&mut db, &rows, at(100)), 15);
     db.delete_source("a").unwrap();
     db.save_source(&source("a", &["leaf"])).unwrap();
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(101), None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, &rows, at(101)), 0);
     assert_eq!(db.feed(&search("extra")).unwrap().rows.len(), 5);
 }
 
@@ -857,42 +827,24 @@ fn initial_daily_note_reopens_when_it_grows() {
     let mut db = Database::in_memory(&catalog, at(0)).unwrap();
     let mut daily = note(id, "https://example.org/news#2026-12-18", 1, "Daily");
     daily.body_markdown = "- First bullet".into();
-    let receipt = Default::default();
-    db.commit_ingestion(id, std::slice::from_ref(&daily), &receipt, at(100), None)
-        .unwrap();
+    sync(&mut db, std::slice::from_ref(&daily), at(100));
     assert_eq!(db.unread_counts().unwrap().total_unread, 0);
     // A correction makes it longer, but is not news.
     daily.body_markdown.push_str(", corrected");
     daily.body_plain.push_str(" corrected");
-    assert_eq!(
-        db.commit_ingestion(id, std::slice::from_ref(&daily), &receipt, at(101), None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, std::slice::from_ref(&daily), at(101)), 0);
     assert_eq!(db.unread_counts().unwrap().total_unread, 0);
     daily.body_markdown.push_str("\n- Another one");
     daily.body_plain.push_str(" another one");
-    assert_eq!(
-        db.commit_ingestion(id, std::slice::from_ref(&daily), &receipt, at(101), None)
-            .unwrap(),
-        1
-    );
-    assert_eq!(
-        db.commit_ingestion(id, std::slice::from_ref(&daily), &receipt, at(102), None)
-            .unwrap(),
-        0
-    );
+    assert_eq!(sync(&mut db, std::slice::from_ref(&daily), at(101)), 1);
+    assert_eq!(sync(&mut db, std::slice::from_ref(&daily), at(102)), 0);
     let feed = db.feed(&FeedFilter::default()).unwrap();
     db.mark_all_read(&feed.bound, at(103)).unwrap();
     daily.external_id = "changed".into();
     daily.content_hash = "different".into();
     daily.body_markdown.push_str("\n- Something new");
     daily.body_plain.push_str(" something new");
-    assert_eq!(
-        db.commit_ingestion(id, &[daily], &receipt, at(104), None)
-            .unwrap(),
-        1
-    );
+    assert_eq!(sync(&mut db, &[daily], at(104)), 1);
     assert_eq!(db.feed(&FeedFilter::default()).unwrap().rows.len(), 1);
     assert_eq!(db.unread_counts().unwrap().total_unread, 1);
 }
@@ -907,8 +859,7 @@ fn corrected_archive_date_retires_a_cached_estimate() {
     db.upsert_releases(std::slice::from_ref(&row), now).unwrap();
     row.published_at_estimated = false;
     row.published_at = "2024-12-30T00:00:00Z".parse().unwrap();
-    db.commit_ingestion("a", &[row], &Default::default(), now, None)
-        .unwrap();
+    sync(&mut db, &[row], now);
     assert!(db.feed(&search("Tokenizer")).unwrap().rows.is_empty());
 }
 
@@ -917,14 +868,7 @@ fn a_new_parser_does_not_deliver_old_releases_as_news() {
     let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
     let receipt = Default::default();
     // The old parser collapsed every entry into one shared id.
-    db.commit_ingestion(
-        "a",
-        &[note("a", "page", 20, "One")],
-        &receipt,
-        at(100),
-        None,
-    )
-    .unwrap();
+    sync(&mut db, &[note("a", "page", 20, "One")], at(100));
     let mut rows: Vec<_> = (1..=20)
         .rev()
         .map(|i| note("a", &format!("page#{i}"), i, &format!("Note {i}")))
@@ -948,8 +892,7 @@ fn a_new_parser_finds_undated_news_by_its_place_in_the_list() {
         row.published_at_estimated = true;
         row
     };
-    db.commit_ingestion("a", &[undated("1.8")], &Default::default(), at(100), None)
-        .unwrap();
+    sync(&mut db, &[undated("1.8")], at(100));
     let rows = ["2.0", "1.8", "1.7", "1.6"].map(undated);
     let reparsed = diffwire_storage::Ingestion {
         reparsed: true,
@@ -996,14 +939,7 @@ fn a_release_keeps_its_identity_when_it_starts_or_stops_sharing_an_id() {
 fn a_new_parser_keeps_news_dated_before_the_previous_note() {
     let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
     let previous = note("a", "17", 20, "December 17");
-    db.commit_ingestion(
-        "a",
-        std::slice::from_ref(&previous),
-        &Default::default(),
-        at(100),
-        None,
-    )
-    .unwrap();
+    sync(&mut db, std::slice::from_ref(&previous), at(100));
     let rows = [
         note("a", "18", 15, "December 18"),
         previous,
@@ -1099,8 +1035,7 @@ fn an_expired_undated_note_does_not_return_as_news() {
         ..note("a", id, 0, id)
     };
     let receipt = Default::default();
-    db.commit_ingestion("a", &[undated("one", start)], &receipt, start, None)
-        .unwrap();
+    sync(&mut db, &[undated("one", start)], start);
     let both = |now| [undated("two", now), undated("one", now)];
     let commit = |db: &mut Database, now| {
         db.commit_ingestion("a", &both(now), &receipt, now, None)
