@@ -1622,6 +1622,19 @@ fn calendar_version_changelogs_are_read_one_way() {
     assert_eq!(versions, ["2026.12.10", "2026.3.1"]);
 }
 
+#[test]
+fn changelog_versions_keep_a_written_out_date() {
+    let raw = "## 1.2.0 - December 18, 2026\n\na\n\n## [1.1.0] (Dec 10, 2026)\n\nb\n\n## 1.0.0 - 2026-12-01\n\nc\n";
+    let dates: Vec<_> = changelog_rows(raw)
+        .into_iter()
+        .map(|row| (row.published_at.to_string(), row.published_at_estimated))
+        .collect();
+    assert_eq!(
+        dates,
+        ["2026-12-18", "2026-12-10", "2026-12-01"].map(|day| (format!("{day}T00:00:00Z"), false))
+    );
+}
+
 /// Refresh one source with each page in turn and list the stored notes as
 /// `(text, unread)`, oldest first. The first page is read on arrival.
 fn after_refreshes(pages: &[Vec<Release>]) -> Vec<(String, bool)> {

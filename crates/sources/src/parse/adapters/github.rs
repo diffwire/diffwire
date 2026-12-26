@@ -98,12 +98,21 @@ fn strip_heading_anchor(raw: &str) -> (&str, Option<&str>) {
     (trimmed, None)
 }
 
+/// Whether a character only separates the parts of a release heading.
+fn is_separator(ch: char) -> bool {
+    ch.is_whitespace() || "[]()-–—:/".contains(ch)
+}
+
+/// What a release heading says after its version, such as its date.
+fn after_version<'t>(title: &'t str, version: &regex::Match<'_>) -> &'t str {
+    title[version.end()..].trim_matches(is_separator)
+}
+
 /// Whether a heading names nothing but that release, such as `[1.2.0]`,
 /// `Release 1.2.0 - December 18, 2026`, `v1.2.0 \u{1f389}` or `1.2.0 "Name"`.
 fn names_only_a_release(title: &str, version: &regex::Match<'_>) -> bool {
-    let separator = |ch: char| ch.is_whitespace() || "[]()-–—:/".contains(ch);
-    let before = title[..version.start()].trim_matches(separator);
-    let after = title[version.end()..].trim_matches(separator);
+    let before = title[..version.start()].trim_matches(is_separator);
+    let after = after_version(title, version);
     (before.is_empty()
         || ["release", "version"]
             .iter()
@@ -245,7 +254,8 @@ pub(super) fn changelog(raw: &str, version: &Regex) -> Result<Vec<Entry>> {
                     };
                     let parsed_date = dated
                         .find(&title)
-                        .and_then(|matched| date(matched.as_str()));
+                        .and_then(|matched| date(matched.as_str()))
+                        .or_else(|| date(after_version(&title, &found)));
                     previous = Some((
                         Entry {
                             version: Some(found.as_str().to_owned()),
