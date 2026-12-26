@@ -249,9 +249,16 @@ fn order_is_atomic_and_preview_validates_before_replace() {
     assert_eq!(db.export_catalog(format).unwrap(), input);
 }
 
-fn seed_v4_database(path: &std::path::Path) {
+/// Doesn't wait for the disk after each statement, which takes GitHub's runners seconds in total.
+fn throwaway_database(path: &std::path::Path) -> rusqlite::Connection {
     let conn = rusqlite::Connection::open(path).unwrap();
+    conn.pragma_update(None, "synchronous", "OFF").unwrap();
     conn.pragma_update(None, "foreign_keys", true).unwrap();
+    conn
+}
+
+fn seed_v4_database(path: &std::path::Path) {
+    let conn = throwaway_database(path);
     for sql in [
         include_str!("../migrations/001_initial.sql"),
         include_str!("../migrations/002_ingestion.sql"),
@@ -701,8 +708,7 @@ fn official_flag_is_enforced_by_storage_on_save_and_import() {
 }
 
 fn seed_v5_database(path: &std::path::Path) {
-    let conn = rusqlite::Connection::open(path).unwrap();
-    conn.pragma_update(None, "foreign_keys", true).unwrap();
+    let conn = throwaway_database(path);
     for sql in [
         include_str!("../migrations/001_initial.sql"),
         include_str!("../migrations/002_ingestion.sql"),
