@@ -108,7 +108,7 @@ it("confirms links in a Custom note until its Official text is on screen", async
   const openLink = vi.spyOn(lib, "openNoteLink").mockReturnValue();
   lib.catalog = {
     categories: [],
-    sources: [{ ...newSource(), id: "codex", name: "Codex" }],
+    sources: [{ ...newSource(), id: "codex", name: "Codex", official: true }],
   };
   const { release } = note(false, "custom", "");
   lib.feed.page = {

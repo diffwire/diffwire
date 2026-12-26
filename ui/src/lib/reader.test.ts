@@ -143,10 +143,7 @@ beforeEach(() => {
     unread_only: false,
     search: null,
   };
-  vi.spyOn(commands, "getRelease").mockImplementation(async (id) => ({
-    status: "ok",
-    data: detail(id),
-  }));
+  vi.spyOn(commands, "getRelease");
 });
 
 afterEach(() => {

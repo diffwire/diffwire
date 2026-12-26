@@ -3,8 +3,9 @@ use common::*;
 use diffwire_core::*;
 use diffwire_storage::{Database, HttpCache};
 
-fn find(catalog: Catalog, id: &str) -> Source {
-    catalog.sources.into_iter().find(|s| s.id == id).unwrap()
+fn find(catalog: &Catalog, id: &str) -> Source {
+    let mut sources = catalog.sources.iter();
+    sources.find(|s| s.id == id).unwrap().clone()
 }
 
 fn rows_of(db: &Database, source_id: &str) -> Vec<ReleaseSummary> {
@@ -215,7 +216,7 @@ fn invalid_parsers_are_rejected_on_save_and_import_without_losing_anything() {
 fn article_and_bulletin_settings_are_validated_and_bounded() {
     let catalog = Catalog::bundled().unwrap();
     let mut db = Database::in_memory(&catalog, at(0)).unwrap();
-    let source = find(catalog.clone(), "vscode");
+    let source = find(&catalog, "vscode");
     let mutations: [fn(&mut Source); 5] = [
         |s| expansion(s).link_regex = "(".into(),
         |s| expansion(s).skip_selector = ":bad(".into(),
@@ -364,7 +365,7 @@ fn seed_v4_database(path: &std::path::Path) {
             .iter()
             .map(|(id, tags)| Source {
                 categories: tags.iter().map(|tag| tag.to_string()).collect(),
-                ..find(bundled.clone(), id)
+                ..find(&bundled, id)
             })
             .collect(),
     };
@@ -608,7 +609,7 @@ fn migration_005_keeps_ai_agents_when_user_modified_source_still_references_it()
             .label,
         "Coding tools"
     );
-    let claude = find(catalog.clone(), "claude-code");
+    let claude = find(&catalog, "claude-code");
     assert_eq!(claude.categories, vec!["ai-coding-tools", "ai-agents"]);
 }
 
@@ -616,7 +617,7 @@ fn migration_005_keeps_ai_agents_when_user_modified_source_still_references_it()
 fn official_flag_is_enforced_by_storage_on_save_and_import() {
     let bundled = Catalog::bundled().unwrap();
     let mut db = Database::in_memory(&bundled, at(0)).unwrap();
-    let saved = |db: &Database, id: &str| find(db.catalog().unwrap(), id);
+    let saved = |db: &Database, id: &str| find(&db.catalog().unwrap(), id);
 
     // Editing a bundled source's non-endpoint fields keeps it Official (even if caller passes official=false).
     let mut claude = saved(&db, "claude-code");
@@ -659,18 +660,18 @@ fn official_flag_is_enforced_by_storage_on_save_and_import() {
 
     // Deleting a bundled source and manually creating a new source with its id is Custom.
     db.delete_source("orca").unwrap();
-    let mut recreated_orca = find(bundled.clone(), "orca");
+    let mut recreated_orca = find(&bundled, "orca");
     recreated_orca.official = true;
     db.save_source(&recreated_orca).unwrap();
     assert!(!saved(&db, "orca").official);
 
     // Import ignores official=true on custom sources and modified bundled endpoints,
     // while keeping Official for bundled defaults with unchanged endpoints.
-    let mut imported_official = find(bundled.clone(), "t3code");
+    let mut imported_official = find(&bundled, "t3code");
     imported_official.name = "T3 Renamed".into();
     imported_official.official = false;
 
-    let mut imported_changed = find(bundled.clone(), "codex");
+    let mut imported_changed = find(&bundled, "codex");
     imported_changed.url = Some("https://mirror.example/codex".into());
     imported_changed.official = true;
 
@@ -684,9 +685,9 @@ fn official_flag_is_enforced_by_storage_on_save_and_import() {
     let encoded = incoming.encode(CatalogFormat::Json).unwrap();
 
     let preview = Database::preview_catalog(&encoded, CatalogFormat::Json).unwrap();
-    assert!(find(preview.clone(), "t3code").official);
-    assert!(!find(preview.clone(), "codex").official);
-    assert!(!find(preview.clone(), "imported-custom").official);
+    assert!(find(&preview, "t3code").official);
+    assert!(!find(&preview, "codex").official);
+    assert!(!find(&preview, "imported-custom").official);
 
     import(&mut db, &encoded, CatalogFormat::Json, ImportMode::Merge).unwrap();
     assert!(saved(&db, "t3code").official);
@@ -1007,17 +1008,17 @@ fn migration_006_strips_v_prefix_and_cleans_unmodified_orca_t3code_leaving_user_
     // Unmodified bundled orca and t3code received the exclude filter and remain Official on rename.
     let catalog = db.catalog().unwrap();
     for id in ["orca", "t3code"] {
-        let mut src = find(catalog.clone(), id);
+        let mut src = find(&catalog, id);
         assert_eq!(
             src.product_filter,
-            find(Catalog::bundled().unwrap(), id).product_filter
+            find(&Catalog::bundled().unwrap(), id).product_filter
         );
         src.name = format!("{id} renamed");
         db.save_source(&src).unwrap();
-        let saved = find(db.catalog().unwrap(), id);
+        let saved = find(&db.catalog().unwrap(), id);
         assert!(saved.official);
     }
-    let user_src = find(catalog.clone(), "user-orca-android");
+    let user_src = find(&catalog, "user-orca-android");
     assert_eq!(user_src.product_filter, None);
 }
 
@@ -1050,7 +1051,7 @@ fn migration_006_leaves_user_modified_bundled_orca_alone() {
     let rows = rows_of(&db, "orca");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].version.as_deref(), Some("android-v0.0.74"));
-    let orca = find(db.catalog().unwrap(), "orca");
+    let orca = find(&db.catalog().unwrap(), "orca");
     assert_eq!(orca.product_filter, None);
 }
 
@@ -1107,11 +1108,11 @@ fn migration_009_upgrades_unmodified_grok_bot_and_leaves_user_modified_alone() {
         );
     }
 
-    let bundled_grok = find(Catalog::bundled().unwrap(), "grok-bot");
+    let bundled_grok = find(&Catalog::bundled().unwrap(), "grok-bot");
 
     // Unmodified bundled grok-bot is upgraded to the dedicated page and updates rows in place.
     let db = Database::open(&unmodified_path, at(10)).unwrap();
-    let grok = find(db.catalog().unwrap(), "grok-bot");
+    let grok = find(&db.catalog().unwrap(), "grok-bot");
     assert!(grok.same_endpoint(&bundled_grok));
     assert_eq!(
         grok.url.as_deref(),
@@ -1132,7 +1133,7 @@ fn migration_009_upgrades_unmodified_grok_bot_and_leaves_user_modified_alone() {
 
     // User-modified bundled grok-bot is never touched by the migration.
     let modified_db = Database::open(&modified_path, at(10)).unwrap();
-    let modified_grok = find(modified_db.catalog().unwrap(), "grok-bot");
+    let modified_grok = find(&modified_db.catalog().unwrap(), "grok-bot");
     assert_eq!(
         modified_grok.url.as_deref(),
         Some("https://grok.com/product/changelog")
@@ -1274,7 +1275,7 @@ fn migration_017_moves_unmodified_chrome_to_browsers_and_leaves_edited_chrome_al
 
         let db = Database::open(&path, at(11)).unwrap();
         let catalog = db.catalog().unwrap();
-        let chrome = find(catalog.clone(), "chrome");
+        let chrome = find(&catalog, "chrome");
         assert_eq!(chrome.categories, vec![expected.to_string()]);
     }
 }
@@ -1380,7 +1381,7 @@ fn a_changed_website_costs_the_official_badge() {
     let bundled = db.catalog().unwrap().sources.remove(0);
     let mut spoofed = bundled.clone();
     spoofed.official_web_url = "https://example.org/".into();
-    let badge = |db: &Database| find(db.catalog().unwrap(), &bundled.id).official;
+    let badge = |db: &Database| find(&db.catalog().unwrap(), &bundled.id).official;
     db.save_source(&spoofed).unwrap();
     assert!(!badge(&db));
     db.save_source(&bundled).unwrap();
@@ -1437,7 +1438,7 @@ fn notes_from_a_custom_address_never_become_official() {
 #[test]
 fn a_longer_custom_note_cannot_hold_back_the_official_one() {
     let mut db = Database::in_memory(&Catalog::bundled().unwrap(), at(0)).unwrap();
-    let bundled = find(db.catalog().unwrap(), "claude");
+    let bundled = find(&db.catalog().unwrap(), "claude");
     let mut custom = bundled.clone();
     custom.url = Some("https://example.org/changelog".into());
     db.save_source(&custom).unwrap();
