@@ -165,7 +165,7 @@ fn state(source: &Source, checked: i64, succeeded: i64) -> SyncState {
 
 /// A schedule for sources that share no request limit.
 fn unlimited(poll: PollInterval, now: i64) -> Schedule {
-    Schedule::new(poll, &[], &HashMap::new(), at(now))
+    Schedule::new(poll, &[], |_| true, &HashMap::new(), at(now))
 }
 
 /// Followed sources that each read a GitHub repository of their own.
@@ -215,7 +215,8 @@ fn github_sources_together_use_half_the_allowance() {
         sources.extend([sibling, unfollowed]);
         let states = HashMap::from([(sources[0].id.clone(), state(&sources[0], 0, 0))]);
         for (now, expected) in [(minutes * 60 - 1, Fresh), (minutes * 60, Start)] {
-            let schedule = Schedule::new(poll, &sources, &states, at(now));
+            let schedule =
+                Schedule::new(poll, &sources, |source| source.followed, &states, at(now));
             let last = states.get(&sources[0].id);
             assert_eq!(
                 RefreshGate::default().try_start(&sources[0], &schedule, last, false),
@@ -243,7 +244,13 @@ fn only_the_address_decides_whether_a_source_is_paced() {
         sources.push(feed.clone());
         let last = state(&feed, 0, 0);
         let states = HashMap::from([(feed.id.clone(), last.clone())]);
-        let schedule = Schedule::new(PollInterval::Five, &sources, &states, at(300));
+        let schedule = Schedule::new(
+            PollInterval::Five,
+            &sources,
+            |source| source.followed,
+            &states,
+            at(300),
+        );
         let decision = RefreshGate::default().try_start(&feed, &schedule, Some(&last), false);
         assert_eq!(decision, expected, "{url}");
         sources.pop();
@@ -262,7 +269,13 @@ fn sources_of_one_github_address_wait_for_its_latest_request() {
     ]);
     // 11 addresses need 22 minutes, counted from the check of the other source.
     for (now, expected) in [(minutes(32) - 1, Fresh), (minutes(32), Start)] {
-        let schedule = Schedule::new(PollInterval::Fifteen, &sources, &states, at(now));
+        let schedule = Schedule::new(
+            PollInterval::Fifteen,
+            &sources,
+            |source| source.followed,
+            &states,
+            at(now),
+        );
         let mut gate = RefreshGate::default();
         assert_eq!(
             gate.try_start(&sources[0], &schedule, Some(&first), false),
@@ -355,7 +368,13 @@ fn a_future_check_cannot_block_manual_or_background_refresh() {
     let sources = github_sources(12);
     let last = state(&sources[0], 0, 0);
     let states = HashMap::from([(sources[0].id.clone(), last.clone())]);
-    let schedule = Schedule::new(PollInterval::default(), &sources, &states, at(-1));
+    let schedule = Schedule::new(
+        PollInterval::default(),
+        &sources,
+        |source| source.followed,
+        &states,
+        at(-1),
+    );
     for force in [false, true] {
         let mut gate = RefreshGate::default();
         assert_eq!(
@@ -405,6 +424,35 @@ fn release_channel_detection_from_version_title_and_github_flag() {
         ),
         (None, "App Dev Build 2026-12-19", false, Stable),
         (None, "v1.5 Beta 2", false, Stable),
+        // An older build that the title mentions does not count, but the title still decides
+        // when the version was read without its suffix, or isn't a number.
+        (
+            Some("2.0.0"),
+            "v2.0.0: changes since 2.0.0-rc.1",
+            false,
+            Stable,
+        ),
+        (Some("2.0.0"), "App 2.0.0rc2", false, Rc),
+        (Some("2.0.0"), "v2.0.0 Beta (2.0.0-beta.3)", false, Beta),
+        (Some("2.0.0"), "v2.0.0 RC1 (2.0.0-rc.1)", false, Rc),
+        (
+            Some("2.0.0"),
+            "v2.0.0 Release Candidate (2.0.0-rc.1)",
+            false,
+            Rc,
+        ),
+        (
+            Some("2.0.0"),
+            "v2.0.0 Pre-release (2.0.0-pre.1)",
+            false,
+            Prerelease,
+        ),
+        (
+            Some("build-123"),
+            "build-123: App 2.0.0-beta.1",
+            false,
+            Beta,
+        ),
         // GitHub prerelease flag.
         (Some("1.4.0"), "v1.4.0", true, Prerelease),
         (Some("1.4.0-beta.1"), "v1.4.0-beta.1", true, Beta),

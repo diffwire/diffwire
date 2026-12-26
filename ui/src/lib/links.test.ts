@@ -59,6 +59,50 @@ it("requires confirmation for Custom sources and mismatched URL/domain link text
     checkNoteLink("https://evil.example", "clau\u200bde.ai", true).confirm,
   ).toBe(true);
 
+  // Look-alike letters: Cyrillic "a" and "com", Greek "o".
+  for (const shown of [
+    "cl\u0430ude.ai",
+    "cl\u0430ude.ai/login",
+    "claude.\u0430i",
+    "claude.\u0441\u043e\u043c",
+    "g\u03bfogle.com",
+  ]) {
+    expect(checkNoteLink("https://evil.example/", shown, true)).toMatchObject({
+      confirm: true,
+      reason: "mismatch",
+      shownDomain: expect.stringContaining("xn--"),
+    });
+  }
+  // Variants of Latin letters and of the dot.
+  for (const shown of [
+    "claude.a\u2170",
+    "claude\u2024ai",
+    "claude\uff0eai",
+    "\u{1d41c}laude.ai",
+    "c\u2113aude.ai",
+  ]) {
+    expect(checkNoteLink("https://evil.example/", shown, true)).toMatchObject({
+      confirm: true,
+      shownDomain: "claude.ai",
+    });
+  }
+  // Names and files next to words in other scripts are not addresses.
+  for (const shown of [
+    "Node.jsのリリース",
+    "Next.js对比",
+    "README.mdを参照",
+    "CHANGELOG.中文.md",
+    "修复.新增",
+    "г.Москва",
+    "docs.anthro…",
+  ]) {
+    expect(extractTextDomain(shown), shown).toBeNull();
+  }
+  // The same address in both places, also with the accent as a separate character.
+  for (const shown of ["münchen.example", "www.mu\u0308nchen.example/de"]) {
+    expect(checkNoteLink("https://münchen.example/", shown, true).confirm).toBe(false);
+  }
+
   // Custom source always confirms, showing destination domain
   expect(
     checkNoteLink("https://example.org/release", "Read more", false),

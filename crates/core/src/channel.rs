@@ -24,17 +24,23 @@ fn detect_from_version(version: &str) -> Option<ReleaseChannel> {
         })
 }
 
-fn detect_from_title_version(title: &str) -> Option<ReleaseChannel> {
-    for token in title.split_whitespace() {
-        let trimmed =
-            token.trim_matches(|ch: char| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
-        if starts_with_version(trimmed.strip_prefix(['v', 'V']).unwrap_or(trimmed))
-            && let Some(channel) = detect_from_version(trimmed)
-        {
-            return Some(channel);
-        }
-    }
-    None
+fn detect_from_title_version(title: &str, version: Option<&str>) -> Option<ReleaseChannel> {
+    let words: Vec<_> = title
+        .split_whitespace()
+        .map(|word| {
+            let word =
+                word.trim_matches(|ch| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
+            word.strip_prefix(['v', 'V']).unwrap_or(word)
+        })
+        .collect();
+    let (versions, others): (Vec<&str>, Vec<_>) = words
+        .into_iter()
+        .partition(|word| starts_with_version(word));
+    let channel = versions.iter().find_map(|word| detect_from_version(word))?;
+    // If the title names this release's own version, another one can be an older build's.
+    // Then it counts only if the title's words agree, as in `v2.0.0 Beta (2.0.0-beta.3)`.
+    let names_itself = version.is_some_and(|own| versions.contains(&own));
+    (!names_itself || detect_from_version(&others.join(" ")) == Some(channel)).then_some(channel)
 }
 
 impl ReleaseChannel {
@@ -43,7 +49,7 @@ impl ReleaseChannel {
     pub fn detect(version: Option<&str>, title: &str, github_prerelease: bool) -> Self {
         version
             .and_then(detect_from_version)
-            .or_else(|| detect_from_title_version(title))
+            .or_else(|| detect_from_title_version(title, version))
             .unwrap_or(if github_prerelease {
                 Self::Prerelease
             } else {

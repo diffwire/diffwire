@@ -55,23 +55,29 @@ fn last_checked(state: Option<&SyncState>) -> Option<Timestamp> {
 pub struct Schedule {
     poll: PollInterval,
     now: Timestamp,
-    /// Followed GitHub addresses, and when a source last read each one.
+    /// GitHub addresses that are checked automatically, and when a source last read each one.
     github: HashMap<Url, Option<Timestamp>>,
 }
 
 impl Schedule {
+    /// `counts` tells which sources are checked automatically and so share GitHub's limit.
     pub fn new(
         poll: PollInterval,
         sources: &[Source],
+        counts: impl Fn(&Source) -> bool,
         states: &HashMap<String, SyncState>,
         now: Timestamp,
     ) -> Self {
-        let mut github = HashMap::new();
-        for source in sources.iter().filter(|source| source.followed) {
-            if let Some(url) = github_url(source) {
+        let counted = sources.iter().filter(|source| counts(source));
+        let mut github: HashMap<_, _> = counted
+            .filter_map(github_url)
+            .map(|url| (url, None))
+            .collect();
+        // Any source that read a counted address used a request for it.
+        for source in sources {
+            if let Some(latest) = github_url(source).and_then(|url| github.get_mut(&url)) {
                 // A time in the future means the clock was set back.
                 let last = last_checked(states.get(&source.id)).filter(|last| *last <= now);
-                let latest = github.entry(url).or_default();
                 *latest = last.max(*latest);
             }
         }

@@ -2266,3 +2266,53 @@ async fn a_note_that_cannot_be_tidied_is_shown_as_it_is() {
         Some(&release.body_markdown)
     );
 }
+
+#[tokio::test]
+async fn sources_in_an_unfollowed_category_do_not_slow_down_the_others() {
+    let server = MockServer::start().await;
+    let service = service(&server, Adapter::GithubReleases);
+    follow_github(&service, 13);
+    let db = || lock(&service.db);
+    db().save_category(&diffwire_core::Category {
+        id: "muted".into(),
+        label: "Muted".into(),
+        parent: None,
+        sort_order: 0,
+        followed: false,
+    })
+    .unwrap();
+    let mute = |n: u8, repo: &str| {
+        let mut db = db();
+        let mut sources = db.catalog().unwrap().sources;
+        sources.retain(|source| source.id == format!("repo-{n}"));
+        sources[0].categories = vec!["muted".into()];
+        sources[0].repo = Some(repo.into());
+        db.save_source(&sources[0]).unwrap();
+    };
+    for n in 0..13 {
+        if n >= 8 {
+            mute(n, &format!("owner/repo-{n}"));
+        }
+        db().record_check(&format!("repo-{n}"), at(0), Status::Ok, None)
+            .unwrap();
+    }
+    let checked = |scope, minutes: i64| {
+        plan(&db(), Gate::default(), scope, false, at(minutes * 60))
+            .unwrap()
+            .0
+            .len()
+    };
+    // Each address waits 2 minutes times the 8 that are polled.
+    assert_eq!(checked(Scope::All, 15), 0);
+    assert_eq!(checked(Scope::All, 16), 8);
+    assert_eq!(service.next_due(at(900)).await.unwrap(), Some(at(16 * 60)));
+    // Opening one of the others counts its address too.
+    let open = || Scope::Source("repo-12".into());
+    assert_eq!(checked(open(), 17), 0);
+    assert_eq!(checked(open(), 18), 1);
+    // If it shares a polled address, that one waits for its check.
+    mute(12, "owner/repo-0");
+    db().record_check("repo-12", at(600), Status::Ok, None)
+        .unwrap();
+    assert_eq!(checked(Scope::All, 16), 7);
+}

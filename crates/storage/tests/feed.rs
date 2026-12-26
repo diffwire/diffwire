@@ -1082,3 +1082,29 @@ fn late_arrivals_are_counted_wherever_they_sort() {
     };
     assert_eq!(db.count_newer(&elsewhere).unwrap(), 0);
 }
+
+#[test]
+fn a_new_undated_note_is_on_top_after_the_older_ones_expired() {
+    let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
+    let time = |day: &str| -> jiff::Timestamp { format!("{day}T00:00:00Z").parse().unwrap() };
+    let (start, dated, later) = (time("2025-01-01"), time("2026-05-01"), time("2026-06-01"));
+    let undated = |id: &str, now| Release {
+        published_at: WireTimestamp(now),
+        published_at_estimated: true,
+        ..note("a", id, 0, id)
+    };
+    let receipt = Default::default();
+    db.commit_ingestion("a", &[undated("one", start)], &receipt, start, None)
+        .unwrap();
+    assert_eq!(db.prune_expired(later).unwrap(), 1);
+    db.upsert_releases(&[note("b", "dated", dated.as_second(), "Dated")], dated)
+        .unwrap();
+    let both = [undated("two", later), undated("one", later)];
+    let new = db
+        .commit_ingestion("a", &both, &receipt, later, None)
+        .unwrap();
+    assert_eq!(new, 1);
+    let rows = db.feed(&FeedFilter::default()).unwrap().rows;
+    let order: Vec<_> = rows.iter().map(|row| row.external_id.as_str()).collect();
+    assert_eq!(order, ["two", "dated"]);
+}
