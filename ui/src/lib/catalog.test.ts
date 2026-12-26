@@ -16,7 +16,7 @@ it("shows unsafe URL feedback", () => {
   expect(body).toContain("Use an HTTPS URL");
 });
 
-it("previews merge without counting absent records and labels custom sources neutrally", () => {
+it("previews merge without counting absent records and labels custom sources", () => {
   const preview = {
     catalog: { categories: [], sources: [newSource()] },
     summary: { added: 2, changed: 3, removed: 9 },
@@ -55,7 +55,7 @@ it("places a Rust parser error on the specified selector and returns draft value
   unmount(component);
 });
 
-it("renders a neutral Custom badge for non-official sources", () => {
+it("renders a Custom badge for non-official sources", () => {
   const custom = { ...newSource(), id: "my-tool", name: "My Tool", official: false };
   const target = document.createElement("div");
   const component = mount(Product, { target, props: { source: custom } });

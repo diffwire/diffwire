@@ -206,9 +206,14 @@ mod tests {
     #[test]
     fn accepts_only_the_workspace_version_tag() {
         assert!(check_tag("v0.2.0", "0.2.0").is_ok());
-        for tag in ["0.2.0", "v0.2.1", "v0.2.0-rc.1"] {
-            let error = check_tag(tag, "0.2.0").unwrap_err();
-            assert!(error.contains("does not match the workspace version 0.2.0"));
+        for (tag, version) in [
+            ("0.2.0", "0.2.0"),
+            ("v0.2.1", "0.2.0"),
+            ("v0.2.0-rc.1", "0.2.0"),
+            ("v0.2.0", "0.2.0-rc.1"),
+        ] {
+            let error = check_tag(tag, version).unwrap_err();
+            assert!(error.contains(&format!("does not match the workspace version {version}")));
         }
     }
 

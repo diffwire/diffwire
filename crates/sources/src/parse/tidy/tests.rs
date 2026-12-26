@@ -851,7 +851,7 @@ fn full_changelog_section_separates_developer_list_when_curated_content_exists()
     // 1. Codex: curated sections + raw "Changelog" PR list -> Full changelog (collapsed),
     //    ordered after Other Changes and before Maintenance.
     let codex = "\
-## Highlights
+## Headline features
 - Faster sandbox startup
 
 ## New Features

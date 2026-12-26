@@ -341,7 +341,7 @@ it("renders canonical sections in order with emphasis, tags, a collapsed list, a
       "maintenance",
     ]);
 
-    // 2. Breaking Changes are visually emphasised; others are not.
+    // 2. An emphasised section is marked; others are not.
     expect(
       target
         .querySelector('.tidy-section[data-kind="breaking_changes"]')
