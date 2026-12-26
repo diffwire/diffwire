@@ -1,6 +1,10 @@
 <script lang="ts">
   import { Dialog } from "bits-ui";
-  import { ChevronUp, ChevronDown, Plus, Folder, Trash2 } from "@lucide/svelte";
+  import ChevronUp from "@lucide/svelte/icons/chevron-up";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Folder from "@lucide/svelte/icons/folder";
+  import Trash2 from "@lucide/svelte/icons/trash-2";
   import {
     commands,
     type Preview_Serialize as Preview,

@@ -1,5 +1,6 @@
 import { mount, type Component } from "svelte";
-import { Image as ImageIcon, ImageOff } from "@lucide/svelte";
+import ImageIcon from "@lucide/svelte/icons/image";
+import ImageOff from "@lucide/svelte/icons/image-off";
 import DOMPurify from "dompurify";
 import { escapePattern } from "./actions";
 import type { Block, Formatted, Piece } from "./note-format";

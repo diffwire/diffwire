@@ -2,15 +2,13 @@
   import { onMount, tick, untrack } from "svelte";
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { Dialog } from "bits-ui";
-  import {
-    Layers,
-    Search,
-    RefreshCw,
-    Minus,
-    Square,
-    X,
-    Copy,
-  } from "@lucide/svelte";
+  import Layers from "@lucide/svelte/icons/layers";
+  import Search from "@lucide/svelte/icons/search";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import Minus from "@lucide/svelte/icons/minus";
+  import Square from "@lucide/svelte/icons/square";
+  import X from "@lucide/svelte/icons/x";
+  import Copy from "@lucide/svelte/icons/copy";
   import Sidebar from "./lib/Sidebar.svelte";
   import FeedList from "./lib/FeedList.svelte";
   import Reader from "./lib/Reader.svelte";

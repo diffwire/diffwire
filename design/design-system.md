@@ -21,7 +21,7 @@ Protect the reading position during sync. Repeat the same product tile and name 
 - At 1280 × 800 use 230 / 358 / 692 px. At 960 × 800 use 208 / 286 / 466 px. Clamp rail 18vw to 208–260 and feed 28vw to 286–400. Independent scroll, 54 px sticky headers. Below 1100 shorten search, use icon-only read toggle and 12 px navigation. Below 960 effective pixels at zoom move rail into Sheet, then use list → reader with Back below 680. Restore offsets and focus.
 - 4 px rhythm, 2 px optical adjustments, 8 px gaps, 16 px row insets, 24–48 px reader gutters. Radii 4 tags, 6 controls, 8 menus, 12 dialogs. Only overlays cast shadows (0 16px 54px #00000055 over #05060AB8 dimmer).
 - Bundle Inter 400/500/600/700 and JetBrains Mono 400/500, both SIL Open Font License 1.1. Include licence files. Offline study uses installed fallbacks. Size/line height in px is 12/16 metadata, 13/19 navigation and excerpts, 14/20 row titles, 15/24 prose (14/22 compact), 18/26 H2, 29/35 H1 (25/30 compact), 13/21 code. Semibold headings, regular body, mono versions and code, tabular times. Limit prose to 72ch.
-- Lucide 16 px at 1.75 stroke, 14 for provenance, 20 for empty actions. Use consistent local product art or monograms at 19 px in lists and 36 px in articles.
+- Lucide 16 px at 1.75 stroke, 14 for provenance, 20 for empty actions. Import each icon from its own file (`@lucide/svelte/icons/search`): the package root makes every test compile all 2,000 icons. Use consistent local product art or monograms at 19 px in lists and 36 px in articles.
 
 ## Semantic colours
 

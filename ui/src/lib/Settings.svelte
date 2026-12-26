@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog } from "bits-ui";
-  import { X } from "@lucide/svelte";
+  import X from "@lucide/svelte/icons/x";
   import { library as lib } from "./state.svelte";
   import Catalog from "./Catalog.svelte";
   import AppUpdates from "./AppUpdates.svelte";

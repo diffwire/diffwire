@@ -1,18 +1,16 @@
 <script lang="ts">
   import { Dialog } from "bits-ui";
-  import {
-    Search,
-    RefreshCw,
-    CheckCheck,
-    Sun,
-    Plus,
-    SlidersHorizontal,
-    Folder,
-    FileText,
-    Layers,
-    CircleArrowUp,
-    Keyboard,
-  } from "@lucide/svelte";
+  import Search from "@lucide/svelte/icons/search";
+  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import CheckCheck from "@lucide/svelte/icons/check-check";
+  import Sun from "@lucide/svelte/icons/sun";
+  import Plus from "@lucide/svelte/icons/plus";
+  import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
+  import Folder from "@lucide/svelte/icons/folder";
+  import FileText from "@lucide/svelte/icons/file-text";
+  import Layers from "@lucide/svelte/icons/layers";
+  import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
+  import Keyboard from "@lucide/svelte/icons/keyboard";
   import { all, library as lib, request } from "./state.svelte";
   import {
     commands,

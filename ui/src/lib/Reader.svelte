@@ -1,14 +1,12 @@
 <script lang="ts">
   import { escapePattern } from "./actions";
   import { tick, untrack } from "svelte";
-  import {
-    Mail,
-    MailOpen,
-    ExternalLink,
-    ChevronRight,
-    TriangleAlert,
-    ShieldAlert,
-  } from "@lucide/svelte";
+  import Mail from "@lucide/svelte/icons/mail";
+  import MailOpen from "@lucide/svelte/icons/mail-open";
+  import ExternalLink from "@lucide/svelte/icons/external-link";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import ShieldAlert from "@lucide/svelte/icons/shield-alert";
   import {
     commands,
     type ReleaseDetail_Serialize as ReleaseDetail,

@@ -2,14 +2,12 @@
   import { publicationDate } from "./format";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import {
-    BadgeCheck,
-    Link2,
-    LoaderCircle,
-    Search,
-    TriangleAlert,
-    X,
-  } from "@lucide/svelte";
+  import BadgeCheck from "@lucide/svelte/icons/badge-check";
+  import Link2 from "@lucide/svelte/icons/link-2";
+  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
+  import Search from "@lucide/svelte/icons/search";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import X from "@lucide/svelte/icons/x";
   import {
     commands,
     type DiscoverResult_Serialize as DiscoverResult,
