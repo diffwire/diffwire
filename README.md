@@ -42,5 +42,3 @@ The installer is written to `target\release\bundle\nsis`.
 ## Licence
 
 [MIT](LICENSE). The bundled Inter and JetBrains Mono fonts keep [their own licences](ui/public/licenses). The licences of everything built into the app are in [THIRD-PARTY-NOTICES.txt](crates/app/THIRD-PARTY-NOTICES.txt), which is installed with it.
-
-Diffwire isn't affiliated with the companies whose release notes it shows. Product names belong to their owners.

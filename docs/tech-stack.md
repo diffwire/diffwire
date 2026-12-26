@@ -19,7 +19,7 @@ How Diffwire works and the decisions behind it. The code is the reference for de
 | `crates/release` | Release helper: checks the tag and writes the update manifest. |
 | `ui/` | Svelte 5, Tailwind CSS v4 and `bits-ui`, built with plain Vite. `marked`, `shiki` and `DOMPurify` render notes, the first two in a Web Worker (section 3.4). |
 
-The visual design is in [design-system.md](../design/design-system.md). More detail: [search](search.md), [tidy notes](clean-notes.md), [channels and retention](channels-retention.md) and [the source library](source-library.md).
+The visual design is in [design-system.md](../design/design-system.md). More detail: [search](search.md), [tidy notes](clean-notes.md) and [the source library](source-library.md).
 
 ---
 
@@ -146,7 +146,7 @@ The window runs `marked`, `shiki` and `parse5` only in a Web Worker (`ui/src/lib
   5. **Transparent labelling:** Marked `official = false`, visibly badged as Custom in the sidebar and reading pane.
 
 ### 4.2 Shared Multi-Product Pages (Deduplicated Fetch + Parser Splitting)
-When multiple sources share one upstream URL (e.g., `openai.com/products/release-notes/rss.xml`, `chatgpt.com/changelog`, `grok.com/product/changelog`):
+When multiple sources share one upstream URL (e.g., `openai.com/products/release-notes/rss.xml` for ChatGPT and the OpenAI API, or the `cline/cline` releases for three Cline sources):
 1. **URL-keyed fetch deduplication:** `crates/sources` groups due sources by `fetch_url`, fetches each URL **once** using its shared `http_cache` ETag, and fans the in-memory payload out to each dependent product parser.
 2. **Declarative `product_filter`:** Each source defines `include_keywords`, `exclude_keywords`, `tag_selector` (HTML CSS), `feed_category` (RSS/Atom category term), or `heading_regex` in config/DB to split RSS entries or HTML/Markdown sections cleanly into its own `releases` rows.
 3. **Drift detection:** If a non-empty shared document yields zero matches for a dependent source, `source_sync_state` records a `ParserYieldedEmpty` warning while keeping cached releases intact.
@@ -193,27 +193,13 @@ Tests run offline: parsers use samples with real structure and invented text, st
 | **Desktop smoke test** | WebdriverIO, `tauri-driver` | The built app against a throwaway database. Run by hand: see [CONTRIBUTING](../CONTRIBUTING.md#desktop-smoke-test). |
 
 ### 6.1 CI Pipeline (GitHub Actions)
-- **Pull requests (`ci.yml`; Rust on `windows-latest`, UI on `ubuntu-latest`).** It also runs on every push to `main`, which keeps the Rust cache fresh:
-  1. Rust: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, then checks that the committed TypeScript bindings and third-party licence texts are up to date.
-  2. Svelte 5: `npm ci`, `npm run check` (`svelte-check --tsconfig ./tsconfig.json`), `npm test` (`vitest run`), `npm run build`.
-- **Release (`release.yml` on `v*` tags on `windows-latest`):**
-  - Builds the Windows NSIS `.exe` with `tauri build` (no key in that step), signs it with a pinned `tauri signer sign` in a separate job that alone receives `TAURI_SIGNING_PRIVATE_KEY` and runs nothing from the repository, verifies it against the app's public key, and publishes installer + `.sig` + `latest.json` as a release in `diffwire/diffwire` (Decision 32, runbook in [Releasing](releasing.md)). Manual runs are dry runs that upload workflow artifacts only.
+`ci.yml` runs the checks in [CONTRIBUTING](../CONTRIBUTING.md#checks) on every pull request and push to `main`. [Releasing](releasing.md) describes `release.yml`.
 
 ---
 
 ## 7. Windows Packaging & In-App Updates
 
-### 7.1 Packaging
-- **Primary Installer — NSIS (`.exe`):** Per-user install under `%LOCALAPPDATA%` (no admin UAC prompt), LZMA-compressed, about 5 MB, using Windows 11's pre-installed **Evergreen WebView2** runtime.
-- **No Paid Code Signing Yet:** The installer has no Authenticode signature (one-time SmartScreen "More info → Run anyway" on fresh downloads).
-- **Release Size Profile (`Cargo.toml`):** `opt-level = "s"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`.
-
-### 7.2 Antigravity-Style In-App Updates (`tauri-plugin-updater`)
-- **UX Flow:** Check `latest.json` on GitHub Releases at startup & daily → show subtle **"Update available"** pill → download & verify in background → switch to **"Restart to update"**, which runs the verified installer from a Rust command (no webview updater or process permissions; see Decision 18).
-- **Updater Signing Key (Free, Separate from Windows Code Signing):**
-  - Generated once with `tauri signer generate` (Ed25519 keypair), kept outside the repository.
-  - **Public key:** Committed in `crates/app/tauri.conf.json` (`plugins.updater.pubkey`) so the client cryptographically verifies every update bundle before applying it.
-  - **Private key & passphrase:** Stored as secrets of the `release` GitHub environment (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) plus an offline backup in your password manager—never committed to Git.
+The installer is a per-user NSIS `.exe`, LZMA-compressed to about 5 MB and not code-signed (Decision 16). [Releasing](releasing.md) covers the installer, in-app updates, the release steps and the signing key, which was made with `tauri signer generate`.
 
 ---
 
@@ -229,11 +215,11 @@ Tests run offline: parsers use samples with real structure and invented text, st
 ## 9. Key Risks
 
 1. **Upstream scraping & bot-protection fragility (`Antigravity IDE`, `Grok Bot`, `ChatGPT`):**
-   - *Risk:* `antigravity.google/releases` and `grok.com/product/changelog` are dynamically rendered without official RSS feeds; `openai.com` / `help.openai.com` use strict Cloudflare bot protection (`403` risk).
+   - *Risk:* `antigravity.google/docs/changelog/` and `grok.com/product/bot/changelog` have no official RSS feeds, so a change to their markup, or to the JSON file with Antigravity's item lists, breaks parsing; `openai.com` / `help.openai.com` use strict Cloudflare bot protection (`403` risk).
    - *Mitigation:* Isolate each source so failures never degrade other sources or hide cached notes; display explicit per-source error states (`Blocked`, `Offline`, `RateLimited`, `ParseError`) with `"Retry"` and `"Open in Browser"`; allow vetted unofficial RSS mirrors (`official = false`) only when passing all five safety criteria in section 4.1. Never bypass CAPTCHAs or anti-bot gates.
-2. **Multi-product page drift (`OpenAI`, `Grok`):**
+2. **Multi-product page drift (`OpenAI`, `Cline`):**
    - *Risk:* Shared changelogs can rename headings/tags, causing `product_filter` to miss entries.
    - *Mitigation:* `insta` fixture tests + `ParserYieldedEmpty` health warnings + editable filter config without recompiling.
 3. **XSS / untrusted HTML from scraped pages or unofficial mirrors:**
    - *Risk:* Rendering external HTML inside WebView2 creates an XSS vector if unsanitized.
-   - *Mitigation:* Mandatory dual sanitization (`ammonia` in Rust on ingest + `DOMPurify` in Svelte before `{@html}`), strict Tauri CSP, HTTPS-only fetching with zero script execution, and external links isolated via `tauri-plugin-opener`.
+   - *Mitigation:* Mandatory dual sanitization (`ammonia` in Rust on ingest + `DOMPurify` before the note is inserted into the page, `sanitizeHtml` in `ui/src/lib/markdown.ts`), strict Tauri CSP, HTTPS-only fetching with zero script execution, and external links isolated via `tauri-plugin-opener`.
