@@ -25,20 +25,23 @@ fn detect_from_version(version: &str) -> Option<ReleaseChannel> {
 }
 
 fn detect_from_title_version(title: &str, version: Option<&str>) -> Option<ReleaseChannel> {
-    let versions: Vec<_> = title
+    let words: Vec<_> = title
         .split_whitespace()
-        .map(|token| {
-            let token =
-                token.trim_matches(|ch| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
-            token.strip_prefix(['v', 'V']).unwrap_or(token)
+        .map(|word| {
+            let word =
+                word.trim_matches(|ch| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
+            word.strip_prefix(['v', 'V']).unwrap_or(word)
         })
-        .filter(|token| starts_with_version(token))
         .collect();
-    // The title names this release itself, so any other version is another build's.
-    if version.is_some_and(|version| versions.contains(&version)) {
-        return None;
-    }
-    versions.into_iter().find_map(detect_from_version)
+    let channel = words
+        .iter()
+        .filter(|word| starts_with_version(word))
+        .find_map(|word| detect_from_version(word))?;
+    // If the title names this release's own version, another one can be an older build's.
+    // Then it counts only if a word of the title agrees, as in `v2.0.0 Beta (2.0.0-beta.3)`.
+    let names_itself = version.is_some_and(|own| starts_with_version(own) && words.contains(&own));
+    let says = |word: &&str| word.eq_ignore_ascii_case(channel.as_str());
+    (!names_itself || words.iter().any(says)).then_some(channel)
 }
 
 impl ReleaseChannel {

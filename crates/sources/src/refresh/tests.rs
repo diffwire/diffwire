@@ -2272,8 +2272,8 @@ async fn sources_in_an_unfollowed_category_do_not_slow_down_the_others() {
     let server = MockServer::start().await;
     let service = service(&server, Adapter::GithubReleases);
     follow_github(&service, 13);
-    let mut db = lock(&service.db);
-    db.save_category(&diffwire_core::Category {
+    let db = || lock(&service.db);
+    db().save_category(&diffwire_core::Category {
         id: "muted".into(),
         label: "Muted".into(),
         parent: None,
@@ -2281,17 +2281,23 @@ async fn sources_in_an_unfollowed_category_do_not_slow_down_the_others() {
         followed: false,
     })
     .unwrap();
-    let muted = ["repo-8", "repo-9", "repo-10", "repo-11", "repo-12"];
-    for mut source in db.catalog().unwrap().sources {
-        if muted.contains(&source.id.as_str()) {
-            source.categories = vec!["muted".into()];
-            db.save_source(&source).unwrap();
+    let mute = |n: u8, repo: &str| {
+        let mut db = db();
+        let mut sources = db.catalog().unwrap().sources;
+        sources.retain(|source| source.id == format!("repo-{n}"));
+        sources[0].categories = vec!["muted".into()];
+        sources[0].repo = Some(repo.into());
+        db.save_source(&sources[0]).unwrap();
+    };
+    for n in 0..13 {
+        if n >= 8 {
+            mute(n, &format!("owner/repo-{n}"));
         }
-        db.record_check(&source.id, at(0), Status::Ok, None)
+        db().record_check(&format!("repo-{n}"), at(0), Status::Ok, None)
             .unwrap();
     }
     let checked = |scope, minutes: i64| {
-        plan(&db, Gate::default(), scope, false, at(minutes * 60))
+        plan(&db(), Gate::default(), scope, false, at(minutes * 60))
             .unwrap()
             .0
             .len()
@@ -2299,8 +2305,14 @@ async fn sources_in_an_unfollowed_category_do_not_slow_down_the_others() {
     // Each address waits 2 minutes times the 8 that are polled.
     assert_eq!(checked(Scope::All, 15), 0);
     assert_eq!(checked(Scope::All, 16), 8);
+    assert_eq!(service.next_due(at(900)).await.unwrap(), Some(at(16 * 60)));
     // Opening one of the others counts its address too.
     let open = || Scope::Source("repo-12".into());
     assert_eq!(checked(open(), 17), 0);
     assert_eq!(checked(open(), 18), 1);
+    // If it shares a polled address, that one waits for its check.
+    mute(12, "owner/repo-0");
+    db().record_check("repo-12", at(600), Status::Ok, None)
+        .unwrap();
+    assert_eq!(checked(Scope::All, 16), 7);
 }

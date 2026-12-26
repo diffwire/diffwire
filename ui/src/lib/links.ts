@@ -46,9 +46,14 @@ const FILE_EXTENSIONS = new Set([
   "zip",
 ]);
 
-// Any script, as other alphabets have letters that look like Latin ones.
-const BARE_DOMAIN_RE =
-  /^([\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?)+)([:/?#].*)?$/u;
+// Letters and dots that can pass for the Latin ones in an address. Other scripts are left out:
+// they don't look alike, and some are written without spaces, as in `Node.jsのリリース`.
+const LETTER = String.raw`\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\u{1d400}-\u{1d7ff}`;
+const LABEL = String.raw`[${LETTER}\p{N}](?:[${LETTER}\p{M}\p{N}-]*[${LETTER}\p{M}\p{N}])?`;
+const BARE_DOMAIN_RE = new RegExp(
+  String.raw`^(${LABEL}(?:[.․．]${LABEL})+)([:/?#].*)?$`,
+  "u",
+);
 
 function normalizeDomain(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
@@ -74,11 +79,13 @@ export function extractTextDomain(raw: string): string | null {
 
   const match = BARE_DOMAIN_RE.exec(text);
   if (!match) return null;
-  const host = match[1];
+  // Writes variants such as `ⅰ` and `．` as the usual characters.
+  const host = match[1].normalize("NFKC");
+  if (!/[a-z]/i.test(host)) return null;
   const rest = match[2] ?? "";
   const labels = host.split(".");
   const tld = labels[labels.length - 1].toLowerCase();
-  if (!/^(?:[\p{L}\p{M}]{2,}|xn--.+)$/u.test(tld)) return null;
+  if (!/^[\p{L}\p{M}]{2,}$/u.test(tld)) return null;
   if (!rest && labels.length === 2 && FILE_EXTENSIONS.has(tld)) return null;
   try {
     // Writes other alphabets as `xn--`, the way link addresses have them.

@@ -136,7 +136,7 @@ const MAX_DETAIL_PRODUCTS: usize = 16;
 const ARTICLE_SKIPPED: &str = "article skipped: download budget exceeded";
 /// Bump when adapter parsing changes so cached ETag/Last-Modified validators
 /// do not short-circuit a one-time re-fetch of updated release bodies.
-const PARSER_REVISION: u32 = 11;
+const PARSER_REVISION: u32 = 12;
 pub struct RefreshService {
     db: Arc<Mutex<Database>>,
     client: Client,
@@ -251,9 +251,11 @@ impl RefreshService {
             let targets = db.refresh_targets(None)?;
             let states = states(&db)?;
             let sources = db.catalog()?.sources;
-            let polled = || sources.iter().filter(|source| targets.contains(&source.id));
-            let schedule = Schedule::new(poll, polled(), &states, at);
-            Ok(polled()
+            let polled = |source: &Source| targets.contains(&source.id);
+            let schedule = Schedule::new(poll, &sources, polled, &states, at);
+            Ok(sources
+                .iter()
+                .filter(|source| polled(source))
                 .filter_map(|source| schedule.wake_at(source, states.get(&source.id)))
                 .min())
         })
@@ -620,10 +622,8 @@ fn plan(
     let mut states = states(db)?;
     let sources = db.catalog()?.sources;
     // A source opened by hand waits its turn too, even in a category that isn't followed.
-    let paced = sources
-        .iter()
-        .filter(|source| polled.contains(&source.id) || targets.contains(&source.id));
-    let schedule = Schedule::new(poll, paced, &states, at);
+    let counts = |source: &Source| polled.contains(&source.id) || targets.contains(&source.id);
+    let schedule = Schedule::new(poll, &sources, counts, &states, at);
     let mut groups = HashMap::new();
     let mut skipped = Vec::new();
     for source in sources
