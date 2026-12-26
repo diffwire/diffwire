@@ -2162,6 +2162,48 @@ fn a_bullet_opening_with_a_fence_does_not_swallow_the_next_ones() {
 }
 
 #[test]
+fn bots_are_credited_like_people() {
+    let base = diffwire_core::https_url("https://github.com/o/r/releases").unwrap();
+    let mintlify = "[@mintlify[bot]](https://github.com/apps/mintlify)";
+    let pull = "([#7](https://github.com/o/r/pull/7))";
+    for (raw, text, credits) in [
+        (
+            "* Add a field by @mintlify[bot] in https://github.com/o/r/pull/7",
+            format!("Add a field {pull}"),
+            mintlify.to_owned(),
+        ),
+        (
+            "* Add a field by [@mintlify[bot]](https://github.com/apps/mintlify) in #7",
+            "Add a field (#7)".into(),
+            mintlify.into(),
+        ),
+        (
+            "* Add a field #7 [@codex-connector](https://github.com/codex-connector)[bot]",
+            "Add a field #7".into(),
+            "[@codex-connector[bot]](https://github.com/apps/codex-connector)".into(),
+        ),
+        (
+            "* Add a field [@mintlify](https://github.com/apps/mintlify)\n\n## New Contributors\n* [@mintlify](https://github.com/mintlify)[bot] made their first contribution in #7",
+            "Add a field".into(),
+            "- [@mintlify](https://github.com/mintlify)\\[bot\\] made their first contribution in #7".into(),
+        ),
+        (
+            "* Add a field by @mintlify[bot] in https://github.com/o/r/pull/7\n\n## New Contributors\n* @mintlify[bot] made their first contribution in #7",
+            format!("Add a field {pull}"),
+            format!("- {mintlify} made their first contribution in #7"),
+        ),
+    ] {
+        // Tidy reads stored notes, which escape the brackets.
+        let (stored, _) =
+            crate::parse::content::clean(raw, diffwire_core::Adapter::GithubReleases, &base).unwrap();
+        let tidy = tidy_markdown(&stored, "v1.0.0", Some("1.0.0"));
+        assert_eq!(all_item_texts(&tidy), [text], "{stored}");
+        assert_eq!(tidy.credits_markdown, Some(credits), "{stored}");
+        assert_eq!(tidy.contributor_count, 1, "{stored}");
+    }
+}
+
+#[test]
 fn an_avatar_without_an_address_is_still_a_credit() {
     let note = r"## Fixed
 
