@@ -240,7 +240,6 @@ export class Progress {
 class Library {
   feed = new Feed();
   progress = new Progress();
-  ready = $state(false);
   catalog = $state<Catalog>({ sources: [], categories: [] });
   sourceLibrary = $state<Catalog>({ sources: [], categories: [] });
   counts = $state<UnreadCounts>({
@@ -295,15 +294,13 @@ class Library {
   countRequest = 0;
   healthRequest = 0;
 
-  notify(message: string, duration = 4000) {
+  notify(message: string) {
     clearTimeout(this.noticeTimer);
-    this.noticeTimer = undefined;
     this.notice = message;
     if (!message) return;
     this.noticeTimer = setTimeout(() => {
       this.notice = "";
-      this.noticeTimer = undefined;
-    }, duration);
+    }, 4000);
   }
   report = (error: unknown) => {
     this.notify("");
@@ -340,7 +337,6 @@ class Library {
     this.needsOnboarding =
       this.prefs?.onboarding_complete === false &&
       this.catalog.sources.length === 0;
-    this.ready = true;
     await tick();
     if (!this.needsOnboarding) {
       requestAnimationFrame(() => this.refresh(all, false));
@@ -467,9 +463,6 @@ class Library {
       this.catalog = await request(
         commands.addLibrarySources(sourceIds, customSources, completeOnboarding),
       );
-      if (completeOnboarding && this.prefs) {
-        this.prefs = { ...this.prefs, onboarding_complete: true };
-      }
       if (completeOnboarding) this.needsOnboarding = false;
     } finally {
       this.saving--;

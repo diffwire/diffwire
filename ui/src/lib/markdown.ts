@@ -6,35 +6,18 @@ import { escapePattern } from "./actions";
 import type { Block, Formatted, Piece } from "./note-format";
 import { formatInWorker } from "./note-worker";
 
-export type SearchTerm = {
-  /** Term with straight/curly apostrophes removed, matching the FTS5 index. */
-  normalized: string;
-  /** True when the term starts with a digit or `v` + digit and matches both forms. */
-  versionVariant: boolean;
-};
-
 /**
- * Parse a search query using the same term rules as Rust's FTS5 query builder
- * (documented in docs/search.md): whitespace split, apostrophe stripping, and
- * optional `v`-prefix pairing for digit-leading / `v`+digit tokens. Lone symbols
- * are left out unless there is nothing else.
+ * Split a search query by the same rules as Rust's FTS5 query builder (documented
+ * in docs/search.md). Apostrophes go, as the index has none. Lone symbols are left
+ * out unless there is nothing else. Longest first, so a match is never cut short.
  */
-export function parseSearchTerms(query: string | null | undefined): SearchTerm[] {
-  const seen = new Map<string, SearchTerm>();
-  for (const raw of (query ?? "").trim().split(/\s+/)) {
-    if (!raw) continue;
-    const stripped = raw.replace(/['’]/g, "");
-    const normalized = stripped || raw;
-    const key = normalized.toLowerCase();
-    if (seen.has(key)) continue;
-    const versionVariant = /^[vV]?\d/.test(normalized);
-    seen.set(key, { normalized, versionVariant });
-  }
-  const terms = Array.from(seen.values());
-  const words = terms.filter((term) => /[\p{L}\p{N}+#]/u.test(term.normalized));
-  return (words.length ? words : terms).sort(
-    (a, b) => b.normalized.length - a.normalized.length,
-  );
+function parseSearchTerms(query: string | null | undefined): string[] {
+  const terms = (query ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((raw) => raw.replace(/['’]/g, "") || raw);
+  const words = terms.filter((term) => /[\p{L}\p{N}+#]/u.test(term));
+  return (words.length ? words : terms).sort((a, b) => b.length - a.length);
 }
 
 /** Allow optional straight/curly apostrophes inside word-letter runs so "its" matches "it's". */
@@ -58,38 +41,32 @@ function apostropheFlexPattern(term: string): string {
 export function searchPrefixPattern(query: string | null | undefined) {
   const terms = parseSearchTerms(query);
   if (!terms.length) return null;
-  const parts = terms.map(({ normalized, versionVariant }) => {
-    const body = versionVariant
-      ? `v?${apostropheFlexPattern(normalized.replace(/^[vV](?=\d)/, ""))}`
-      : apostropheFlexPattern(normalized);
+  const parts = terms.map((term) => {
+    const body = /^[vV]?\d/.test(term)
+      ? `v?${apostropheFlexPattern(term.replace(/^[vV]/, ""))}`
+      : apostropheFlexPattern(term);
     // Match the FTS5 word-character set (Unicode letters/digits plus '+' and '#')
     // and never start mid-word after an internal apostrophe (e.g. "s" inside "it's").
-    return /^[\p{L}\p{N}+#]/u.test(normalized)
+    return /^[\p{L}\p{N}+#]/u.test(term)
       ? `(?<![\\p{L}\\p{N}+#]|[\\p{L}\\p{N}]['’])${body}`
       : body;
   });
   return new RegExp(parts.join("|"), "giu");
 }
 
-export type HighlightSegment = { text: string; hit: boolean };
+type HighlightSegment = { text: string; hit: boolean };
 
 export function highlightSegments(
   text: string,
-  queryOrPattern: string | RegExp | null | undefined,
+  pattern: RegExp | null,
 ): HighlightSegment[] {
   if (!text) return [];
-  const pattern =
-    typeof queryOrPattern === "string" || queryOrPattern == null
-      ? searchPrefixPattern(queryOrPattern)
-      : queryOrPattern;
   if (!pattern) return [{ text, hit: false }];
-  pattern.lastIndex = 0;
   const segments: HighlightSegment[] = [];
   let cursor = 0;
   for (const match of text.matchAll(pattern)) {
     const start = match.index ?? 0;
     const value = match[0];
-    if (!value) continue;
     if (start > cursor) {
       segments.push({ text: text.slice(cursor, start), hit: false });
     }
@@ -104,7 +81,7 @@ export function highlightSegments(
 }
 
 /** Text under these is never searchable: code toolbars, controls and the app's own words. */
-export const UNSEARCHABLE = "button, script, style, .fence > div, .media-note, .plain-notice";
+const UNSEARCHABLE = "button, script, style, .fence > div, .media-note, .plain-notice";
 
 /** Marks past this many are left out. A search still finds the words. */
 const MAX_MARKS = 10_000;
@@ -123,44 +100,24 @@ export function highlightMatches(
   for (const parent of parents) parent.normalize();
   const pattern = searchPrefixPattern(query);
   if (!pattern) return [];
-  const owner = root.ownerDocument ?? document;
-  const walker = owner.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Text;
-    const parent = node.parentElement;
-    if (!node.data || parent?.closest(`${UNSEARCHABLE}, mark`))
-      continue;
-    nodes.push(node);
-  }
   const hits: HTMLElement[] = [];
-  for (const node of nodes) {
+  for (const node of textBlocks(root).flat()) {
     if (hits.length >= MAX_MARKS) break;
-    const text = node.data;
-    pattern.lastIndex = 0;
-    let cursor = 0;
-    let fragment: DocumentFragment | null = null;
-    for (const match of text.matchAll(pattern)) {
-      const start = match.index ?? 0;
-      const value = match[0];
-      if (!value) continue;
-      fragment ??= owner.createDocumentFragment();
-      if (start > cursor) {
-        fragment.append(owner.createTextNode(text.slice(cursor, start)));
+    const segments = highlightSegments(node.data, pattern);
+    if (!segments.some(({ hit }) => hit)) continue;
+    const fragment = document.createDocumentFragment();
+    for (const { text, hit } of segments) {
+      if (!hit) {
+        fragment.append(text);
+        continue;
       }
-      const mark = owner.createElement("mark");
+      const mark = document.createElement("mark");
       mark.className = "search-hit";
-      mark.textContent = value;
+      mark.textContent = text;
       fragment.append(mark);
       hits.push(mark);
-      cursor = start + value.length;
     }
-    if (fragment) {
-      if (cursor < text.length) {
-        fragment.append(owner.createTextNode(text.slice(cursor)));
-      }
-      node.replaceWith(fragment);
-    }
+    node.replaceWith(fragment);
   }
   return hits;
 }
@@ -398,7 +355,7 @@ export function blockText(nodes: Text[]) {
   return nodes.map((node) => node.data).join("");
 }
 
-/** The text rendered items expose to find-in-reader, by the same rules as the DOM walkers. */
+/** The text rendered items expose to find-in-reader, by the same rules as `textBlocks`. */
 export async function searchableText(items: string[]): Promise<string[][]> {
   const note = await formatInWorker({
     pieces: items.map((markdown) => ({ markdown, inline: true })),

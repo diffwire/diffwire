@@ -20,6 +20,12 @@ it("maps scoped and global shortcuts independently of selection", () => {
   })) {
     expect(keyAction(new KeyboardEvent("keydown", { key }), true)).toBe(action);
   }
+  // These activate the focused control.
+  for (const key of ["Enter", " "]) {
+    expect(
+      keyAction(new KeyboardEvent("keydown", { key }), true),
+    ).toBeUndefined();
+  }
   for (const [key, action] of [
     ["M", "mark"],
     ["R", "refreshAll"],

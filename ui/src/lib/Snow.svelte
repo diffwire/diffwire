@@ -4,7 +4,6 @@
 
   // The app can stay open across the season's first or last day.
   onMount(() => {
-    snow.check();
     const timer = setInterval(() => snow.check(), 60 * 60 * 1000);
     return () => clearInterval(timer);
   });

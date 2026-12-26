@@ -6,17 +6,17 @@ export type RecordItem = Source | Category;
 export function isSource(item: RecordItem): item is Source {
   return "name" in item;
 }
-export function newSource(): Source {
+export function newSource(url = ""): Source {
   return {
     id: crypto.randomUUID(),
     name: "",
     vendor: "",
     official: false,
-    official_web_url: "",
+    official_web_url: url,
     followed: true,
     categories: [],
     adapter: "rss_atom",
-    url: "",
+    url,
     repo: null,
     selectors: null,
     product_filter: null,

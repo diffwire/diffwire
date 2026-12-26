@@ -15,7 +15,7 @@
   import SourceLibrary from "./lib/SourceLibrary.svelte";
   import { all, library as lib, request } from "./lib/state.svelte";
   import { commands } from "./lib/bindings";
-  import { checkStatus, exact, navigation } from "./lib/format";
+  import { checkStatus, exact } from "./lib/format";
   import { keyAction, debounce, reloadKey } from "./lib/actions";
   import { newSource } from "./lib/catalog";
   import {
@@ -206,7 +206,7 @@
       ? "refresh"
       : keyAction(event, lib.prefs?.settings.single_keys !== "disabled");
     if (!action) return;
-    const { key, target } = event;
+    const { target } = event;
     if (action === "escape") {
       if (query || target === search) {
         clear();
@@ -257,13 +257,7 @@
         await feed.load(lib.filter, true);
       if (feed.selected !== selectedId) return;
       const row =
-        feed.rows[
-          navigation(
-            key.length === 1 ? key.toLowerCase() : key,
-            index,
-            feed.rows.length,
-          )
-        ];
+        feed.rows[index + (action === "next" ? 1 : -1)] ?? feed.current;
       if (!row) return;
       feed.select(row.id);
       await tick();
@@ -354,14 +348,7 @@
   <div class="onboarding-shell">
     <SourceLibrary
       mode="onboarding"
-      onAdvanced={(prefillUrl) => {
-        const base = newSource();
-        lib.manage(
-          prefillUrl
-            ? { ...base, url: prefillUrl, official_web_url: prefillUrl }
-            : base,
-        );
-      }}
+      onAdvanced={(prefillUrl) => lib.manage(newSource(prefillUrl))}
     />
   </div>
 {:else}

@@ -81,12 +81,7 @@
     onClose={() => (lib.browsingLibrary = false)}
     onAdvanced={(prefillUrl) => {
       lib.browsingLibrary = false;
-      const base = newSource();
-      edit(
-        prefillUrl
-          ? { ...base, url: prefillUrl, official_web_url: prefillUrl }
-          : base,
-      );
+      edit(newSource(prefillUrl));
     }}
   />
 {:else if preview}

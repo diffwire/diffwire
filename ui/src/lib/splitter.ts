@@ -1,10 +1,10 @@
 export const FEED_WIDTH_KEY = "diffwire:feed-width";
 export const MIN_FEED_WIDTH = 240;
 export const MAX_FEED_WIDTH = 600;
-export const MIN_READER_WIDTH = 360;
-export const DIVIDER_WIDTH = 1;
-export const STEP_SMALL = 16;
-export const STEP_LARGE = 48;
+const MIN_READER_WIDTH = 360;
+const DIVIDER_WIDTH = 1;
+const STEP_SMALL = 16;
+const STEP_LARGE = 48;
 
 export function feedWidthBounds(mainWidth: number, sidebarWidth: number) {
   const available = Math.floor(

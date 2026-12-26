@@ -29,7 +29,8 @@ export function productTiles(sources: readonly Pick<Source, "id" | "name">[]) {
   }
 
   // Keep unambiguous initials. For collisions try the next distinguishing
-  // letter in the last word, then a compact serial for identical names.
+  // letter in the second word (or the only one), then a compact serial for
+  // identical names.
   const used = new Set(groups.keys());
   const tiles = new Map<string, Tile>();
   let serial = 0;

@@ -519,9 +519,7 @@ it("highlights version chip and product name in both feed list and reader header
   };
   const prevCatalog = lib.catalog;
   const prevPage = lib.feed.page;
-  const prevRows = lib.feed.rows;
   lib.catalog = { categories: [], sources: [grok] };
-  lib.feed.rows = [grokRow];
   lib.feed.page = {
     rows: [grokRow],
     next: null,
@@ -607,7 +605,6 @@ it("highlights version chip and product name in both feed list and reader header
     unmount(readerComp);
     lib.catalog = prevCatalog;
     lib.feed.page = prevPage;
-    lib.feed.rows = prevRows;
   }
 });
 
@@ -748,10 +745,12 @@ it("shows what a check added to the open note, and keeps an unchanged one", asyn
   const first = items(["First post"]);
   first.tidy.footer_markdown = "One post";
   const view = await openReader(first);
-  const item = view.target.querySelector("li");
+  // The list item itself stays even when its text is drawn again.
+  const text = () => view.target.querySelector(".tidy-item-body")!.firstChild;
+  const before = text();
   view.row.fetched_at = "2026-12-19T13:00:00Z";
   await settle();
-  expect(view.target.querySelector("li")).toBe(item);
+  expect(text()).toBe(before);
   const grown = items(["First post", "Second post"]);
   grown.release.content_hash = "grown";
   grown.tidy.footer_markdown = "Two posts";
