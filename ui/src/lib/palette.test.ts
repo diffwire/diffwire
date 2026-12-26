@@ -18,7 +18,7 @@ it("formats view names for palette actions", () => {
   ).toBe("Claude Code");
 });
 
-it("renders keycap footer without view label, view-scoped actions, and all-sources release group", async () => {
+it("names actions after the view and lists releases from all sources", async () => {
   vi.useFakeTimers();
   const prevCatalog = library.catalog;
   const prevFilter = library.filter;
