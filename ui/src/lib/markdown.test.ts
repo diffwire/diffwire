@@ -153,6 +153,11 @@ it("highlights v-prefixed versions, apostrophe words, and C++/C# symbols in sync
   expect(
     highlightMatches(container, "c#").map((node) => node.textContent),
   ).toEqual(["C#"]);
+
+  // (d) A lone symbol beside a word is not a term.
+  expect(
+    highlightMatches(container, "nightly -").map((node) => node.textContent),
+  ).toEqual(["nightly"]);
 });
 
 it("reserves h1 for the reader and keeps publisher heading content", async () => {
