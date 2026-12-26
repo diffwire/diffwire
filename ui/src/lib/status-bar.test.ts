@@ -22,23 +22,8 @@ function makeSource(id: string, name: string, followed = true): Source {
   };
 }
 
-let prevCatalog = library.catalog;
-let prevHealth = library.health;
-let prevPrefs = library.prefs;
-let prevNow = library.now;
-let prevPage = library.feed.page;
-let prevModal = library.modal;
-let prevTab = library.tab;
-
 beforeEach(() => {
   vi.useFakeTimers();
-  prevCatalog = library.catalog;
-  prevHealth = library.health;
-  prevPrefs = library.prefs;
-  prevNow = library.now;
-  prevPage = library.feed.page;
-  prevModal = library.modal;
-  prevTab = library.tab;
   library.notify("");
   library.error = "";
   library.manualRefresh = false;
@@ -71,15 +56,6 @@ beforeEach(() => {
 
 afterEach(() => {
   library.notify("");
-  library.error = "";
-  library.manualRefresh = false;
-  library.catalog = prevCatalog;
-  library.health = prevHealth;
-  library.prefs = prevPrefs;
-  library.now = prevNow;
-  library.feed.page = prevPage;
-  library.modal = prevModal;
-  library.tab = prevTab;
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   vi.useRealTimers();

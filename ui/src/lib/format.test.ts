@@ -28,7 +28,6 @@ it("never presents a local estimate as the publication date", () => {
     first_seen_at: "2026-12-10T12:05:00Z",
     published_at_estimated: true,
     published_time_known: true,
-    official: true,
   };
   expect(publication(row, now + 600000)).toBe("First seen 5 min");
   expect(publication(row)).toMatch(/^Date unknown/);
@@ -110,7 +109,6 @@ it("keeps calendar dates in UTC in feed and detail while retaining real midnight
     first_seen_at: date,
     published_at_estimated: false,
     published_time_known: false,
-    official: true,
   };
   expect(publication(row)).toBe("18 Dec 2026");
   expect(publication(row, now)).toBe("18 Dec 2026");

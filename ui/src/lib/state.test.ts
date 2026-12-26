@@ -32,11 +32,12 @@ function page(id: string, ceiling = "4", read_at: string | null = null): FeedSna
     unread: read_at ? 0 : 1,
   };
 }
+afterEach(() => vi.restoreAllMocks());
+
 it("appends pages under the view ceiling and keeps read rows only until navigation", async () => {
   const feed = new Feed();
   const first = page("4");
-  const mock = vi
-    .spyOn(commands, "feed")
+  vi.spyOn(commands, "feed")
     .mockResolvedValueOnce({ status: "ok", data: first })
     .mockResolvedValueOnce({ status: "ok", data: page("3") });
   await feed.load(first.bound.filter);
@@ -47,27 +48,21 @@ it("appends pages under the view ceiling and keeps read rows only until navigati
   feed.select("3");
   expect(feed.rows.map((row) => row.id)).toEqual(["3"]);
   expect(feed.current?.id).toBe("3");
-  mock.mockRestore();
 });
 it("deduplicates a row whose date was corrected between requests", async () => {
   const feed = new Feed();
-  const mock = vi
-    .spyOn(commands, "feed")
-    .mockResolvedValue({ status: "ok", data: page("4") });
+  vi.spyOn(commands, "feed").mockResolvedValue({ status: "ok", data: page("4") });
   await feed.load(all);
   await feed.load(all, true);
   expect(feed.rows.map((row) => row.id)).toEqual(["4"]);
-  mock.mockRestore();
 });
 it("discards a late page after a scope change", async () => {
   const feed = new Feed();
-  const mock = vi
-    .spyOn(commands, "feed")
+  vi.spyOn(commands, "feed")
     .mockResolvedValueOnce({ status: "ok", data: page("1") })
     .mockResolvedValueOnce({ status: "ok", data: page("2") });
   await Promise.all([feed.load(all), feed.load({ ...all, source_id: "a" })]);
   expect(feed.selected).toBe("2");
-  mock.mockRestore();
 });
 it("tracks overlapping checks and clears failed spinners", () => {
   const progress = new Progress();
@@ -81,84 +76,24 @@ it("tracks overlapping checks and clears failed spinners", () => {
 });
 it("counts unread releases across unloaded pages before confirming mark all", async () => {
   const loaded = { ...page("4", "99", "2026-12-17T12:31:00Z"), bound: { filter: all, ceiling: "99" } };
-  const feedSpy = vi
-    .spyOn(commands, "feed")
-    .mockResolvedValue({ status: "ok", data: loaded });
+  vi.spyOn(commands, "feed").mockResolvedValue({ status: "ok", data: loaded });
   const countSpy = vi
     .spyOn(commands, "countUnread")
     .mockResolvedValue({ status: "ok", data: 312 });
   const markSpy = vi
     .spyOn(commands, "markAllRead")
     .mockResolvedValue({ status: "ok", data: null });
-  try {
-    library.filter = all;
-    library.modal = null;
-    await library.feed.load(all);
-    await library.confirm();
-    expect(countSpy).toHaveBeenCalledWith({ filter: all, ceiling: "99" });
-    expect(library.markAllCount).toBe(312);
-    expect(library.modal).toBe("markAll");
-    await library.markAll();
-    expect(markSpy).toHaveBeenCalledWith({ filter: all, ceiling: "99" });
-    expect(library.feed.rows[0].read_at).toBeTruthy();
-  } finally {
-    library.modal = null;
-    feedSpy.mockRestore();
-    countSpy.mockRestore();
-    markSpy.mockRestore();
-  }
+  library.filter = all;
+  library.modal = null;
+  await library.feed.load(all);
+  await library.confirm();
+  expect(countSpy).toHaveBeenCalledWith({ filter: all, ceiling: "99" });
+  expect(library.markAllCount).toBe(312);
+  expect(library.modal).toBe("markAll");
+  await library.markAll();
+  expect(markSpy).toHaveBeenCalledWith({ filter: all, ceiling: "99" });
+  expect(library.feed.rows[0].read_at).toBeTruthy();
 });
-it("marks catalog changes as waiting only while a check is pending", async () => {
-  let finish!: () => void;
-  const catalog = { sources: [], categories: [] };
-  const changeSpy = vi.spyOn(commands, "changeCatalog").mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = () => resolve({ status: "ok", data: catalog });
-      }),
-  );
-  const countsSpy = vi.spyOn(commands, "unreadCounts").mockResolvedValue({
-    status: "ok",
-    data: { total_unread: 0, by_source: {}, by_category: {} },
-  });
-  const statesSpy = vi.spyOn(commands, "syncStates").mockResolvedValue({
-    status: "ok",
-    data: { checked: null, next_check: null, sources: [], targets: [] },
-  });
-  const feedSpy = vi.spyOn(commands, "feed").mockResolvedValue({
-    status: "ok",
-    data: {
-      rows: [],
-      next: null,
-      bound: { filter: all, ceiling: "0" },
-      total: 0,
-      unread: 0,
-    },
-  });
-  try {
-    library.progress.update({ phase: "started", source_ids: ["a"] });
-    const pending = library.change({ kind: "Order", ids: [] });
-    expect(library.saving).toBe(1);
-    expect(library.waiting).toBe(true);
-    library.progress.update({
-      phase: "checked",
-      source_id: "a",
-      status: "ok",
-      new_count: 0,
-      error: null,
-    });
-    expect(library.waiting).toBe(false);
-    finish();
-    await pending;
-    expect(library.saving).toBe(0);
-  } finally {
-    changeSpy.mockRestore();
-    countsSpy.mockRestore();
-    statesSpy.mockRestore();
-    feedSpy.mockRestore();
-  }
-});
-
 const ok = <T>(data: T) => ({ status: "ok" as const, data });
 function snapshot(ids: string[], filter = all, next = false): FeedSnapshot {
   const rows = ids.map((id) => page(id).rows[0]);
@@ -207,7 +142,33 @@ describe("the open view", () => {
     );
     vi.spyOn(commands, "countNewer").mockResolvedValue(ok(0));
   });
-  afterEach(() => vi.restoreAllMocks());
+
+  it("marks catalog changes as waiting only while a check is pending", async () => {
+    let finish!: () => void;
+    const catalog = { sources: [], categories: [] };
+    vi.spyOn(commands, "changeCatalog").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ status: "ok", data: catalog });
+        }),
+    );
+    vi.spyOn(commands, "feed").mockResolvedValue(ok(snapshot([])));
+    library.progress.update({ phase: "started", source_ids: ["a"] });
+    const pending = library.change({ kind: "Order", ids: [] });
+    expect(library.saving).toBe(1);
+    expect(library.waiting).toBe(true);
+    library.progress.update({
+      phase: "checked",
+      source_id: "a",
+      status: "ok",
+      new_count: 0,
+      error: null,
+    });
+    expect(library.waiting).toBe(false);
+    finish();
+    await pending;
+    expect(library.saving).toBe(0);
+  });
 
   it("offers a late arrival that sorts below the first page", async () => {
     vi.spyOn(commands, "feed").mockResolvedValue(ok(snapshot(["9", "8"], all, true)));
