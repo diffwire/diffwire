@@ -131,6 +131,11 @@ it("highlights v-prefixed versions, apostrophe words, and C++/C# symbols in sync
     highlightMatches(container, "v1.13.1").map((node) => node.textContent),
   ).toEqual(["1.13.1"]);
 
+  // A word that starts with another one is marked in full.
+  expect(
+    highlightMatches(container, "reg regressions").map((node) => node.textContent),
+  ).toEqual(["regressions"]);
+
   // (b) Apostrophe words match as single words, never "it" + "s...".
   expect(
     highlightMatches(container, "it's").map((node) => node.textContent),

@@ -65,7 +65,11 @@ it("renders a Custom badge for non-official sources", () => {
 });
 
 it("tells sources from categories for labels and saves", () => {
-  const source = { ...newSource(), name: "Atlas" };
+  const source = { ...newSource("https://atlas.example/"), name: "Atlas" };
+  expect(source).toMatchObject({
+    url: "https://atlas.example/",
+    official_web_url: "https://atlas.example/",
+  });
   const category = {
     id: "tools",
     label: "Tools",
