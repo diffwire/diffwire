@@ -8,11 +8,11 @@ When you add a sample, replace its text the same way: keep the structure and the
 
 | Files | Publisher | Shape of |
 | --- | --- | --- |
-| `antigravity-cli.json`, `antigravity-cli.md` | Google | [GitHub](https://github.com/google-antigravity/antigravity-cli) |
+| `antigravity-cli.json` | Google | [GitHub](https://github.com/google-antigravity/antigravity-cli) |
 | `antigravity-ide.html`, `antigravity-ide-details.json` | Google | [Antigravity changelog](https://antigravity.google/docs/changelog/) |
 | `builds.html` | LM Studio | [LM Studio changelog](https://lmstudio.ai/changelog/lmstudio) |
 | `chatgpt.xml`, `product-categories.xml` | OpenAI | [OpenAI release notes feed](https://openai.com/products/release-notes/rss.xml) |
-| `claude-code.json`, `claude-code.md` | Anthropic | [GitHub](https://github.com/anthropics/claude-code) |
+| `claude-code.json` | Anthropic | [GitHub](https://github.com/anthropics/claude-code) |
 | `codex.html` | OpenAI | [Codex changelog](https://developers.openai.com/codex/changelog) |
 | `deepseek.html` | DeepSeek | [DeepSeek change log](https://api-docs.deepseek.com/updates/) |
 | `download.html` | Cognition | [Devin Desktop changelog](https://docs.devin.ai/desktop/changelog) |

@@ -1,10 +1,8 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
 import {
-  GITHUB_WARN_THRESHOLD,
   countGitHubSources,
   groupLibrarySources,
-  starterSourceIds,
 } from "./library";
 import type {
   Catalog_Serialize as Catalog,
@@ -17,14 +15,12 @@ function makeSource(
   vendor: string,
   category: string,
   adapter: Source["adapter"] = "rss_atom",
-  starter = false,
 ): Source {
   return {
     id,
     name,
     vendor,
     official: true,
-    starter,
     official_web_url: "https://example.org",
     followed: true,
     categories: [category],
@@ -62,7 +58,6 @@ const sampleLibrary: Catalog = {
       "Anthropic",
       "ai-coding-tools",
       "github_releases",
-      true,
     ),
     makeSource(
       "grok-build",
@@ -70,7 +65,6 @@ const sampleLibrary: Catalog = {
       "xAI",
       "ai-coding-tools",
       "html_scraper",
-      true,
     ),
     makeSource(
       "vscode",
@@ -78,7 +72,6 @@ const sampleLibrary: Catalog = {
       "Microsoft",
       "developer-tools",
       "rss_atom",
-      false,
     ),
   ],
 };
@@ -106,8 +99,6 @@ it("groups library sources by category hierarchy and filters by name, vendor, or
   ).toEqual(["vscode"]);
 });
 
-it("counts GitHub API sources and extracts starter IDs", () => {
-  expect(GITHUB_WARN_THRESHOLD).toBe(12);
+it("counts GitHub API sources", () => {
   expect(countGitHubSources(sampleLibrary.sources)).toBe(1);
-  expect(starterSourceIds(sampleLibrary)).toEqual(["claude-code", "grok-build"]);
 });

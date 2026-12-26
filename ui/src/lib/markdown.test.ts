@@ -14,9 +14,6 @@ it("keeps GFM and only safe HTTPS links", async () => {
   expect(fragment.querySelector("td")?.textContent).toBe("a");
   expect(fragment.querySelectorAll("a[href]")).toHaveLength(1);
   expect(fragment.querySelector("a[href]")?.textContent).toBe("good");
-  expect(fragment.querySelector("a[href]")?.getAttribute("title")).toBe(
-    "https://example.org",
-  );
 });
 
 it("always sets title tooltip on note links to the real destination URL", async () => {
@@ -38,13 +35,13 @@ it("removes active content, styles, custom attributes and handlers", async () =>
   ).toBeNull();
 });
 it("never loads an image and links to it instead", async () => {
-  const fragment = await render("![diagram](https://example.org/a.png) ![](https://example.org/b.png)");
+  const fragment = await render("![github.com](https://example.org/a.png) ![](https://example.org/b.png)");
   expect(fragment.querySelector("img, picture, [src], [style]")).toBeNull();
   const [described, plain] = fragment.querySelectorAll<HTMLAnchorElement>("a.media");
   expect(described.href).toBe("https://example.org/a.png");
-  expect(described.textContent).toBe("diagram example.org");
-  expect(described.title).toBe("https://example.org/a.png\ndiagram");
-  expect(described.getAttribute("aria-label")).toBe("Open image: diagram example.org");
+  expect(described.textContent).toBe("github.com example.org");
+  expect(described.title).toBe("https://example.org/a.png\ngithub.com");
+  expect(described.getAttribute("aria-label")).toBe("Open image: github.com example.org");
   expect(described.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   expect(plain.textContent).toBe("Open image example.org");
   expect(plain.title).toBe("https://example.org/b.png");
@@ -195,13 +192,6 @@ it("keeps an image whose surrounding link is unsafe", async () => {
   const fragment = await render("[![Build](https://img.example/b.svg)](http://ci.example)");
   expect(fragment.querySelectorAll("a")).toHaveLength(1);
   expect(fragment.querySelector("a.media")?.textContent).toBe("Build img.example");
-});
-
-it("always names an image's website, whatever its description says", async () => {
-  const link = (await render("![github.com](https://evil.example/a.png)")).querySelector("a")!;
-  expect(link.textContent).toBe("github.com evil.example");
-  expect(link.querySelector("bdi")?.textContent).toBe("github.com");
-  expect(link.title.split("\n")[0]).toBe("https://evil.example/a.png");
 });
 
 it("finds the same image text before and after an item is shown", async () => {

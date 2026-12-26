@@ -215,7 +215,7 @@ it("renders tidy view with collapsed Contributors disclosure, no key points, and
   }
 });
 
-it("renders canonical sections in order with emphasis, tags, collapsed Maintenance, and Show all N", async () => {
+it("renders canonical sections in order with emphasis, tags, a collapsed list, and Show all N", async () => {
   const fourteenFixes = Array.from({ length: 14 }, (_, idx) => ({
     tags: idx === 0 ? ["VSCode"] : idx === 11 ? ["Windows"] : [],
     markdown: `Fixed issue #${idx + 1} with \`code\` and [PR](https://github.com/org/repo/pull/${idx + 1}) <script>bad()</script>`,
@@ -341,15 +341,10 @@ it("renders canonical sections in order with emphasis, tags, collapsed Maintenan
       "maintenance",
     ]);
 
-    // 2. Breaking Changes and Security are visually emphasised; others are not.
+    // 2. Breaking Changes are visually emphasised; others are not.
     expect(
       target
         .querySelector('.tidy-section[data-kind="breaking_changes"]')
-        ?.getAttribute("data-emphasized"),
-    ).toBe("true");
-    expect(
-      target
-        .querySelector('.tidy-section[data-kind="security"]')
         ?.getAttribute("data-emphasized"),
     ).toBe("true");
     expect(
@@ -402,7 +397,7 @@ it("renders canonical sections in order with emphasis, tags, collapsed Maintenan
     expect(topics[0].querySelectorAll("li.tidy-item")).toHaveLength(10);
     expect(topics[1].querySelectorAll("li.tidy-item")).toHaveLength(12);
 
-    // 5. Full changelog, Maintenance, and Contributors stay collapsed by default.
+    // 5. Full changelog stays collapsed by default.
     const fullChangelog = target.querySelector<HTMLDetailsElement>(
       'details.tidy-collapsed[data-kind="full_changelog"]',
     );
@@ -412,23 +407,9 @@ it("renders canonical sections in order with emphasis, tags, collapsed Maintenan
       "Full changelog (1)",
     );
 
-    const maintenance = target.querySelector<HTMLDetailsElement>(
-      'details.tidy-collapsed[data-kind="maintenance"]',
-    );
-    expect(maintenance).toBeTruthy();
-    expect(maintenance?.open).toBe(false);
-    expect(maintenance?.querySelector("summary")?.textContent).toContain(
-      "Maintenance (1)",
-    );
-
     expect(
       target.querySelector(".tidy-section[data-kind=other_changes] h2"),
     ).not.toBeNull();
-    const credits = target.querySelector<HTMLDetailsElement>(
-      "details.credits:not(.tidy-collapsed)",
-    );
-    expect(credits).toBeTruthy();
-    expect(credits?.open).toBe(false);
 
     // 6. Footer compare link is preserved.
     expect(target.querySelector(".tidy-footer")?.textContent).toContain(

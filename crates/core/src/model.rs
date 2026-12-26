@@ -185,7 +185,7 @@ pub struct Source {
 }
 
 /// Releases older than this window are pruned automatically.
-pub const RETENTION_MONTHS: i64 = 12;
+const RETENTION_MONTHS: i64 = 12;
 /// Visible releases a source keeps, all read, when it first syncs.
 pub const FIRST_SYNC_RELEASES: usize = 5;
 

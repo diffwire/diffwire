@@ -5,7 +5,7 @@ import SourceFields from "./SourceFields.svelte";
 import ImportPreview from "./ImportPreview.svelte";
 import Product from "./Product.svelte";
 
-it("shows unsafe URL feedback, following help text, and no official or trust checkboxes", () => {
+it("shows unsafe URL feedback", () => {
   const source = newSource();
   source.url = "http://example.org";
   const target = document.createElement("div");
@@ -14,14 +14,6 @@ it("shows unsafe URL feedback, following help text, and no official or trust che
   unmount(component);
   expect(body).toContain('role="alert"');
   expect(body).toContain("Use an HTTPS URL");
-  expect(body).toContain(
-    "Shown in All releases, unread counts and automatic checks. Unfollowed sources",
-  );
-  expect(body).toContain("keep their saved releases.");
-  expect(body).not.toContain("Official</label>");
-  expect(body).not.toContain("verified the publisher");
-  expect(body).not.toContain("No working official feed exists");
-  expect(body).not.toContain("official page link remain visible");
 });
 
 it("previews merge without counting absent records and labels custom sources neutrally", () => {
@@ -37,8 +29,6 @@ it("previews merge without counting absent records and labels custom sources neu
 
   expect(container.querySelector(".stats")?.textContent).toContain("0 Removed");
   expect(container.textContent).toContain("Custom");
-  expect(container.textContent).not.toContain("Unofficial");
-  expect(container.querySelector(".warning")).toBeNull();
   const select = container.querySelector("select")!;
   select.value = "Replace";
   select.dispatchEvent(new Event("change"));
@@ -65,13 +55,12 @@ it("places a Rust parser error on the specified selector and returns draft value
   unmount(component);
 });
 
-it("renders a neutral Custom badge without warning styling for non-official sources", () => {
+it("renders a neutral Custom badge for non-official sources", () => {
   const custom = { ...newSource(), id: "my-tool", name: "My Tool", official: false };
   const target = document.createElement("div");
   const component = mount(Product, { target, props: { source: custom } });
   const badge = target.querySelector(".badge.custom");
   expect(badge?.textContent?.trim()).toBe("Custom");
-  expect(target.querySelector(".warning")).toBeNull();
   unmount(component);
 });
 

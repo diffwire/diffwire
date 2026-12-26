@@ -118,11 +118,6 @@ impl Worker {
     pub fn id(&self) -> u32 {
         self.child.id().unwrap()
     }
-
-    #[cfg(all(test, windows))]
-    pub fn peak_memory(&self) -> usize {
-        self._limits.peak_memory()
-    }
 }
 
 fn frame_length(message: &[u8]) -> io::Result<[u8; 4]> {

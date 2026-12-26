@@ -20,6 +20,7 @@ it("formats elapsed time and tolerates future clocks", () => {
   expect(relative(date, now + 120000)).toBe("2 min");
   expect(relative(date, now + 3600000)).toBe("1 hr");
   expect(relative(date, now + 86400000)).toBe("1 d");
+  expect(exact(null)).toBe("Never");
 });
 it("never presents a local estimate as the publication date", () => {
   const row = {
@@ -87,12 +88,6 @@ it("labels source health and trust for display", () => {
   expect(statusLabel("ok")).toBe("ok");
   expect(trustLabel({ official: true })).toBe("Official");
   expect(trustLabel({ official: false })).toBe("Custom");
-});
-
-it("omits time-zone labels from exact local dates", () => {
-  const formatted = exact("2026-12-19T12:30:00Z");
-  expect(formatted).not.toMatch(/\b(GMT|UTC)\b/i);
-  expect(exact(null)).toBe("Never");
 });
 
 it("labels release channels, sync progress, and view counts", () => {

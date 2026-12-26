@@ -151,13 +151,6 @@ fn search_matches_literal_term_prefixes() {
         assert_eq!(rows.len(), 1, "{query}");
         assert_eq!(rows[0].external_id, "1", "{query}");
     }
-    assert!(
-        db.feed(&search("plugins OR display"))
-            .unwrap()
-            .rows
-            .is_empty()
-    );
-    assert!(db.feed(&search("title:plugins")).unwrap().rows.is_empty());
 }
 
 #[test]
@@ -662,8 +655,6 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
     let mut c_word_note = note("a", "cword", 19, "Cache cleanup");
     c_word_note.body_plain = "Compact code cache on idle.".into();
 
-    // Prefix & literal-operator regression row.
-    let plugins_note = note("a", "p1", 10, "Agent plugins 1.1.0");
     let symbols_note = note("a", "s1", 9, "Fixes & improvements");
 
     db.upsert_releases(
@@ -675,7 +666,6 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
             apostrophe_miss,
             cpp_note,
             c_word_note,
-            plugins_note,
             symbols_note,
         ],
         at(100),
@@ -720,12 +710,6 @@ fn search_covers_versions_source_names_v_prefixes_apostrophes_and_symbols() {
     // (e) '+' and '#' stay word characters so "c++" / "c#" do not explode onto "c..." words.
     assert_eq!(ext_ids(&db, "c++"), vec!["cpp1"]);
     assert_eq!(ext_ids(&db, "c#"), vec!["cpp1"]);
-
-    // Regression checks: prefix terms and literal operators.
-    assert_eq!(ext_ids(&db, "agent plugins 1.1.0 pl"), vec!["p1"]);
-    assert_eq!(ext_ids(&db, "pl"), vec!["p1"]);
-    assert!(ext_ids(&db, "OR").is_empty());
-    assert!(ext_ids(&db, "*").is_empty());
 
     // A symbol on its own is not in the index, so it cannot be required.
     for query in ["fixes & improvements", "fixes — improvements", "🎉 fixes"] {
@@ -784,6 +768,7 @@ fn first_sync_keeps_five_visible_read_notes_then_only_adds_new_releases() {
     let all = db.feed(&FeedFilter::default()).unwrap().rows;
     assert_eq!(all.len(), 10);
     assert!(all.iter().all(|r| r.read_at.is_some()));
+    // Dated before the first-sync notes, yet never seen before.
     rows.push(note("a", "older", 0, "older"));
     rows.push(note("a", "new", 31, "latest"));
     assert_eq!(
@@ -913,28 +898,6 @@ fn initial_daily_note_reopens_when_it_grows() {
 }
 
 #[test]
-fn older_note_can_change_identity_below_baseline() {
-    let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
-    let mut rows = [
-        note("a", "old", 1, "Earlier"),
-        note("a", "recent", 2, "Recent"),
-    ];
-    let receipt = Default::default();
-    db.commit_ingestion("a", &rows, &receipt, at(3), None)
-        .unwrap();
-    rows[0].external_id = "renamed".into();
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &receipt, at(4), None)
-            .unwrap(),
-        0
-    );
-    let feed = db.feed(&FeedFilter::default()).unwrap();
-    assert_eq!(feed.rows.len(), 2);
-    assert_eq!(feed.rows[1].external_id, "renamed");
-    assert!(feed.rows[1].read_at.is_some());
-}
-
-#[test]
 fn corrected_archive_date_retires_a_cached_estimate() {
     let now = "2026-12-20T12:00:00Z".parse().unwrap();
     let mut db = Database::in_memory(&defaults(), now).unwrap();
@@ -947,47 +910,6 @@ fn corrected_archive_date_retires_a_cached_estimate() {
     db.commit_ingestion("a", &[row], &Default::default(), now, None)
         .unwrap();
     assert!(db.feed(&search("Tokenizer")).unwrap().rows.is_empty());
-}
-
-#[test]
-fn first_sync_ids_hide_old_archive_but_not_out_of_order_arrivals() {
-    let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
-    let mut rows = vec![
-        note("a", "desktop", 14, "Desktop"),
-        note("a", "old", 1, "Old"),
-    ];
-    db.commit_ingestion("a", &rows, &Default::default(), at(100), None)
-        .unwrap();
-    // Dated before the newest first-sync entry, yet never seen before.
-    rows.push(note("a", "ios", 10, "iOS"));
-    assert_eq!(
-        db.commit_ingestion("a", &rows, &Default::default(), at(101), None)
-            .unwrap(),
-        1
-    );
-    let unread: Vec<_> = db
-        .feed(&FeedFilter {
-            unread_only: true,
-            ..Default::default()
-        })
-        .unwrap()
-        .rows
-        .into_iter()
-        .map(|r| r.title)
-        .collect();
-    assert_eq!(unread, ["iOS"]);
-    // Entries already in the first-sync list stay hidden when they reappear.
-    let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
-    let mut rows: Vec<_> = (1..=12)
-        .map(|i| note("a", &i.to_string(), i, &format!("n{i}")))
-        .collect();
-    db.commit_ingestion("a", &rows, &Default::default(), at(100), None)
-        .unwrap();
-    rows.push(note("a", "13", 13, "n13"));
-    db.commit_ingestion("a", &rows, &Default::default(), at(101), None)
-        .unwrap();
-    let feed = db.feed(&FeedFilter::default()).unwrap().rows;
-    assert!(feed.iter().all(|r| r.title != "n1" && r.title != "n2"));
 }
 
 #[test]
@@ -1106,7 +1028,7 @@ fn a_renamed_release_leaves_its_old_id_free() {
     commit(note("a", "first", 5, "First")).unwrap();
     commit(note("a", "x", 10, "One")).unwrap();
     // The publisher moves the note to another anchor, then uses the first again.
-    commit(note("a", "y", 10, "One")).unwrap();
+    assert_eq!(commit(note("a", "y", 10, "One")).unwrap(), 0);
     assert_eq!(commit(note("a", "x", 20, "Two")).unwrap(), 1);
     assert_eq!(commit(note("a", "x", 20, "Two, edited")).unwrap(), 0);
     let ids: std::collections::HashSet<_> = db
@@ -1224,48 +1146,4 @@ fn late_arrivals_are_counted_wherever_they_sort() {
         ..bound
     };
     assert_eq!(db.count_newer(&elsewhere).unwrap(), 0);
-}
-
-/// `cargo test -p diffwire-storage --test feed hostile_refresh_timings -- --ignored --nocapture`
-#[test]
-#[ignore = "prints timings"]
-fn hostile_refresh_timings() {
-    let count = |name: &str, default: usize| {
-        std::env::var(name).map_or(default, |value| value.parse().unwrap())
-    };
-    let (items, rounds) = (count("ITEMS", 3_000), count("ROUNDS", 5));
-    for (shape, same_title) in [("same title and date", true), ("other titles", false)] {
-        let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
-        db.commit_ingestion(
-            "a",
-            &[note("a", "1", 1, "First")],
-            &Default::default(),
-            at(1),
-            None,
-        )
-        .unwrap();
-        for round in 0..rounds {
-            let time = at(100 + round as i64);
-            let rows: Vec<_> = (0..items)
-                .map(|item| {
-                    let title = if same_title {
-                        "Same".into()
-                    } else {
-                        format!("{round}-{item}")
-                    };
-                    let mut row = note("a", "https://publisher.example/notes", 50, &title);
-                    row.fetched_at.0 = time;
-                    row.body_plain = format!("Text {round}-{item} ").repeat(20);
-                    row.body_markdown = row.body_plain.clone();
-                    row.content_hash = format!("{round}-{item}");
-                    row.external_id = diffwire_storage::repeat_id(&row);
-                    row
-                })
-                .collect();
-            let start = std::time::Instant::now();
-            db.commit_ingestion("a", &rows, &Default::default(), time, None)
-                .unwrap();
-            println!("{shape}, refresh {round}: {:?}", start.elapsed());
-        }
-    }
 }

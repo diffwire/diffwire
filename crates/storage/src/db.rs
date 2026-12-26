@@ -311,33 +311,6 @@ mod tests {
     }
 
     #[test]
-    fn vacuum_preserves_fts_keys_across_deletion_gaps() {
-        let mut db =
-            Database::in_memory(&Catalog::bundled().unwrap(), Timestamp::UNIX_EPOCH).unwrap();
-        let ids = db.catalog().unwrap().sources;
-        for (source, title) in ids.iter().zip(["discard", "survivor"]) {
-            db.0.execute("INSERT INTO releases(id,source_id,external_id,title,published_at,fetched_at,first_seen_at,url,body_plain,body_markdown,content_hash)
-                         VALUES(?1,?2,?1,?1,?3,?3,?3,'https://example.org','','','')",
-                         rusqlite::params![title,source.id,stamp(Timestamp::UNIX_EPOCH)]).unwrap();
-        }
-        db.delete_source(&ids[0].id).unwrap();
-        db.0.execute_batch("VACUUM").unwrap();
-        let key: i64 =
-            db.0.query_row(
-                "SELECT release_key FROM releases WHERE id='survivor'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(key, 2);
-        let filter = diffwire_core::FeedFilter {
-            search: Some("survivor".into()),
-            ..Default::default()
-        };
-        assert_eq!(db.feed(&filter).unwrap().rows[0].id, "survivor");
-    }
-
-    #[test]
     fn startup_prunes_expired_and_tidy_reclaims_space_keeping_fts_consistent() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("retention.db");

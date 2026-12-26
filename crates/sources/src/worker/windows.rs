@@ -70,25 +70,6 @@ impl Limits {
         succeeded(unsafe { AssignProcessToJobObject(job.0.as_raw_handle(), process) })?;
         Ok(job)
     }
-
-    /// The most memory the worker has held at once.
-    #[cfg(test)]
-    pub fn peak_memory(&self) -> usize {
-        use windows_sys::Win32::System::JobObjects::QueryInformationJobObject;
-        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        // SAFETY: the pointer and size describe `info`, and the returned length may be null.
-        let result = unsafe {
-            QueryInformationJobObject(
-                self.0.as_raw_handle(),
-                JobObjectExtendedLimitInformation,
-                (&raw mut info).cast(),
-                size_of_val(&info) as u32,
-                std::ptr::null_mut(),
-            )
-        };
-        succeeded(result).unwrap();
-        info.PeakProcessMemoryUsed
-    }
 }
 
 fn checked(handle: RawHandle) -> io::Result<RawHandle> {

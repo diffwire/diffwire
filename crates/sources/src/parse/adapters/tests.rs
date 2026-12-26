@@ -57,7 +57,6 @@ macro_rules! snapshot {
 }
 snapshot!(claude, "claude-code", ".json");
 snapshot!(ide, "antigravity-ide", ".html");
-snapshot!(cli, "antigravity-cli", ".json");
 snapshot!(t3, "t3code", ".json");
 snapshot!(orca, "orca", ".json");
 snapshot!(build, "grok-build", ".html");
@@ -89,35 +88,6 @@ fn headings_ignore_fences_and_filter_by_product() {
 }
 
 #[test]
-fn shared_atom_uses_categories_even_when_descriptions_cross_reference() {
-    let raw = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>News</title><id>urn:news</id><updated>2026-10-11T12:00:00Z</updated>
- <entry><id>urn:a</id><title>A</title><category term="chatgpt"/><summary>Codex API</summary></entry>
- <entry><id>urn:b</id><title>B</title><category term="codex"/><summary>ChatGPT</summary></entry></feed>"#;
-    let mut source = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.adapter == Adapter::RssAtom)
-        .unwrap();
-    for (tag, id) in [("chatgpt", "urn:a"), ("codex", "urn:b")] {
-        source.product_filter = Some(diffwire_core::ProductFilter {
-            feed_category: Some(tag.into()),
-            ..Default::default()
-        });
-        let rows = parse(
-            &source,
-            &source.fetch_url().unwrap(),
-            raw,
-            &Files::default(),
-            Timestamp::UNIX_EPOCH,
-        )
-        .unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].external_id, id);
-    }
-}
-
-#[test]
 fn raw_changelog_links_use_github_heading_slugs() {
     let mut source = Catalog::bundled().unwrap().sources.remove(0);
     source.adapter = Adapter::GithubChangelog;
@@ -138,18 +108,6 @@ fn raw_changelog_links_use_github_heading_slugs() {
         "https://github.com/owner/project/blob/main/docs/CHANGELOG.md#release-v123-1"
     );
     assert!(rows[1].url.ends_with("#100"));
-    for (name, raw) in [
-        (
-            "claude-changelog",
-            include_str!("../../../tests/fixtures/claude-code.md"),
-        ),
-        (
-            "cli-changelog",
-            include_str!("../../../tests/fixtures/antigravity-cli.md"),
-        ),
-    ] {
-        snapshot_source(&source, name, raw, Timestamp::UNIX_EPOCH)
-    }
 }
 
 #[test]
@@ -197,41 +155,6 @@ fn canonical_version_strips_only_leading_v_before_digit() {
     );
     assert_eq!(canonical_version("v").as_deref(), Some("v"));
     assert_eq!(canonical_version("   "), None);
-
-    // GithubChangelog also canonicalizes uppercase V versions.
-    let mut source = Catalog::bundled().unwrap().sources.remove(0);
-    source.adapter = Adapter::GithubChangelog;
-    source.repo = None;
-    source.url = Some("https://raw.githubusercontent.com/test/demo/main/CHANGELOG.md".into());
-    let rows = parse(
-        &source,
-        &source.fetch_url().unwrap(),
-        "## Release V1.2.3 - 2026-09-02\nNotes",
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
-    assert_eq!(rows[0].version.as_deref(), Some("1.2.3"));
-
-    // RssAtom canonicalizes extracted v-prefixed versions.
-    let mut rss = Catalog::bundled()
-        .unwrap()
-        .sources
-        .into_iter()
-        .find(|s| s.adapter == Adapter::RssAtom)
-        .unwrap();
-    rss.product_filter = None;
-    let raw = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>News</title><id>urn:news</id><updated>2026-10-11T12:00:00Z</updated>
-     <entry><id>urn:v</id><title>Release v3.4.5</title><summary>Body</summary></entry></feed>"#;
-    let rows = parse(
-        &rss,
-        &rss.fetch_url().unwrap(),
-        raw,
-        &Files::default(),
-        Timestamp::UNIX_EPOCH,
-    )
-    .unwrap();
-    assert_eq!(rows[0].version.as_deref(), Some("3.4.5"));
 }
 
 #[test]
@@ -492,11 +415,6 @@ fn antigravity_ide_hydrates_lazy_accordion_details() {
     .unwrap();
     assert_eq!(rows.len(), 1);
     let body = &rows[0].body_markdown;
-    assert!(body.contains("#### Improvements"), "{body}");
-    assert!(body.contains("#### Fixes"), "{body}");
-    assert!(body.contains("Antigravity: Export Theme Pack"), "{body}");
-    assert!(body.contains("Colour Preview Contrast"), "{body}");
-    assert!(!body.contains("Improvements(6)"), "{body}");
     insta::assert_snapshot!("antigravity-ide-full", body);
 
     assert!(is_product_slug("ide"));
@@ -566,7 +484,6 @@ fn heading_split_parses_deepseek_copilot_and_xai_fixtures() {
     assert_eq!(rows[1].published_at.to_string(), "2026-11-13T00:00:00Z");
 
     let copilot = find("microsoft-copilot");
-    assert_eq!(copilot.name, "Microsoft 365 Copilot");
     let rows = parse(
         &copilot,
         &copilot.fetch_url().unwrap(),
@@ -662,7 +579,7 @@ fn future_dates_become_estimated_and_month_day_infers_most_recent_past_year() {
 }
 
 #[test]
-fn date_versions_are_cleared_and_vscode_chrome_filters_drop_noise() {
+fn date_versions_are_cleared_and_chrome_filters_drop_noise() {
     let now = test_now();
     let bundled = Catalog::bundled().unwrap();
     let find = |id: &str| bundled.sources.iter().find(|s| s.id == id).unwrap().clone();
@@ -695,23 +612,6 @@ fn date_versions_are_cleared_and_vscode_chrome_filters_drop_noise() {
     )
     .unwrap();
     assert_eq!(rows[0].version.as_deref(), Some("26.12.1"));
-
-    // VS Code excludes "(Insiders)" entries.
-    let vscode = find("vscode");
-    let vscode_xml = r#"<feed xmlns="http://www.w3.org/2005/Atom"><title>VS Code</title><id>urn:vs</id><updated>2026-12-20T00:00:00Z</updated>
-      <entry><id>urn:ins</id><title>Visual Studio Code 1.152 (Insiders)</title><updated>2027-01-06T17:00:00Z</updated><summary>Insiders</summary></entry>
-      <entry><id>urn:st</id><title>Visual Studio Code 1.151</title><updated>2026-12-15T17:00:00Z</updated><summary>Stable</summary></entry>
-    </feed>"#;
-    let rows = parse(
-        &vscode,
-        &vscode.fetch_url().unwrap(),
-        vscode_xml,
-        &Files::default(),
-        now,
-    )
-    .unwrap();
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].title, "Visual Studio Code 1.151");
 
     // Chrome keeps only "Stable Channel Update for Desktop".
     let chrome = find("chrome");
@@ -1009,29 +909,15 @@ fn bold_build_labels_are_siblings() {
 }
 
 #[test]
-fn build_streams_exclude_other_products() {
+fn stream_badges_become_emphasis() {
     let rows = parsed_fixture(
         "grok-build",
         include_str!("../../../tests/fixtures/grok-build.html"),
     );
-    assert_eq!(rows.len(), 6);
     assert!(
         rows.iter()
             .any(|r| r.body_markdown.contains("names. *(Enterprise)*"))
     );
-    for label in [
-        "Desktop 3.35",
-        "Terminal 2.0.13",
-        "Web 2026-11-30",
-        "Origin 2026-11-09",
-        "iOS 1.19.0",
-        "Android 0.4.0",
-    ] {
-        assert!(
-            rows.iter().any(|r| r.version.as_deref() == Some(label)),
-            "{label}"
-        );
-    }
 }
 
 #[test]

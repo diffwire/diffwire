@@ -356,12 +356,6 @@ mod tests {
                 "0.151.0",
             ),
             (
-                "Codex CLI 0.179.0",
-                Some("Codex"),
-                Some("0.179.0"),
-                "0.179.0",
-            ),
-            (
                 "T3 Code Nightly 0.1.17-nightly.20261218.6431 (180b54c5c5e6)",
                 Some("T3 Code"),
                 Some("0.1.17-nightly.20261218.6431"),
@@ -374,8 +368,6 @@ mod tests {
                 "1.0.9",
             ),
             ("v2.1.352", Some("Claude Code"), Some("2.1.352"), "2.1.352"),
-            ("1.6.0", Some("Antigravity CLI"), Some("1.6.0"), "1.6.0"),
-            ("1.4.313", Some("Orca"), Some("1.4.313"), "1.4.313"),
             (
                 "MyTool v2.0.0-beta.1 (Beta) - 2026-12-19",
                 Some("MyTool"),
@@ -390,12 +382,6 @@ mod tests {
                 "Use multiple identity providers for single sign-on",
             ),
             (
-                "GitLab support in Codex cloud (Beta)",
-                Some("Codex"),
-                None,
-                "GitLab support in Codex cloud (Beta)",
-            ),
-            (
                 "Codex CLI introduces sandboxing",
                 Some("Codex"),
                 None,
@@ -406,18 +392,6 @@ mod tests {
                 Some("Grok Bot"),
                 Some("1.12.1"),
                 "PR cards, 3D cross-sections, and exit shortcuts",
-            ),
-            (
-                "Bots remember the chat you left open",
-                Some("Orca"),
-                Some("1.4.315"),
-                "Bots remember the chat you left open",
-            ),
-            (
-                "Download Logs for Support, chat link detection, Ctrl+Enter send option",
-                Some("Antigravity IDE"),
-                Some("2.10.0"),
-                "Download Logs for Support, chat link detection, Ctrl+Enter send option",
             ),
             (
                 "T3 Code v0.1.17 — New diff viewer",

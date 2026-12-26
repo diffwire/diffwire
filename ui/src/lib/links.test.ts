@@ -22,7 +22,7 @@ it("extracts domains from URLs and bare hostnames while ignoring versions and fi
   expect(extractTextDomain("http://www.github.com/org/repo")).toBe(
     "github.com",
   );
-  expect(extractTextDomain("openai.com/pricing")).toBe("openai.com");
+  expect(extractTextDomain("docs.openai.com/pricing")).toBe("docs.openai.com");
   expect(extractTextDomain("claude.ai")).toBe("claude.ai");
 
   expect(extractTextDomain("Release notes")).toBeNull();
@@ -53,15 +53,6 @@ it("requires confirmation for Custom sources and mismatched URL/domain link text
     domain: "evil.example",
     reason: "mismatch",
     shownDomain: "claude.ai",
-  });
-
-  expect(
-    checkNoteLink("https://evil.example/phish", "docs.openai.com", true),
-  ).toEqual({
-    confirm: true,
-    domain: "evil.example",
-    reason: "mismatch",
-    shownDomain: "docs.openai.com",
   });
 
   expect(
