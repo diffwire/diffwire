@@ -204,6 +204,7 @@ footer,
 .empty,
 .fence div,
 .dialog p,
+.dialog [data-dialog-description],
 nav h2 {
   color: var(--muted-foreground);
 }
@@ -420,6 +421,9 @@ nav h2 {
 }
 .bar button {
   flex: none;
+}
+.bar button[aria-pressed="true"] {
+  color: var(--primary);
 }
 .bar .outline {
   color: var(--foreground);
@@ -817,11 +821,12 @@ footer .footer-help {
   z-index: 4;
   box-shadow: 0 16px 54px #0005;
 }
-.dialog h2 {
+.dialog [data-dialog-title] {
   font-size: 18px;
   font-weight: 600;
 }
-.dialog p {
+.dialog p,
+.dialog [data-dialog-description]:where(:not(.sr-only)) {
   margin: 12px 0 18px;
 }
 .dialog label {
@@ -970,7 +975,8 @@ kbd {
   color: var(--muted-foreground);
   padding: 12px 8px 6px;
 }
-.palette p {
+.palette p,
+.palette .palette-footer {
   margin: 6px 8px 0;
   font-size: 12px;
 }
