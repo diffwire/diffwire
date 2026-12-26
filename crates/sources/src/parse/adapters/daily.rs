@@ -6,10 +6,7 @@ use super::{Entry, web};
 use crate::{Result, digest, parse::content};
 use diffwire_core::{Adapter, Release, Source, Wording};
 use serde::{Serialize, de::DeserializeOwned};
-use std::{
-    borrow::Cow,
-    collections::{BTreeMap, HashMap, HashSet},
-};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use url::Url;
 
 /// The most text to keep of one day, in its note and in its record. Real days have tens of KB.
@@ -91,7 +88,7 @@ fn shortened(text: &str) -> String {
 }
 
 /// The identity of a feed's item in the record. Many items can link to one heading, so their
-/// address does not tell them apart. As a digest it is never an address, which older records have.
+/// address does not tell them apart.
 fn item_id(entry: &Entry) -> String {
     digest(&entry.id)
 }
@@ -124,11 +121,7 @@ fn shorten_release(post: &mut Release) {
 }
 
 pub fn groups(source: &Source) -> bool {
-    source.adapter == Adapter::RssAtom
-        && source
-            .product_filter
-            .as_ref()
-            .is_some_and(|filter| filter.group_daily)
+    source.adapter == Adapter::RssAtom && source.groups_daily()
 }
 
 /// The page and day of a dated heading's bullet.
@@ -247,38 +240,6 @@ fn find_listed<'a, T: Post + 'a>(
         .collect()
 }
 
-/// Records once told a feed's items apart by address. Give those the ids that the feed has now.
-/// One that is no longer listed gets an id of its own, so that it cannot pass for another.
-fn with_item_ids<'a>(
-    seen: &'a BTreeMap<String, String>,
-    items: &[Entry],
-) -> Result<Cow<'a, BTreeMap<String, String>>> {
-    let mut updated = Vec::new();
-    for (day, record) in seen {
-        let Ok(mut known) = serde_json::from_str::<Vec<(String, String)>>(record) else {
-            continue;
-        };
-        // The address of a dated heading's bullet always has a fragment.
-        if !known.iter().any(|(id, _)| id.contains('#')) {
-            continue;
-        }
-        let listed = items.iter().map(|item| (item.url.as_str(), &item.body));
-        let places = find_listed(&known, listed);
-        for ((id, _), place) in known.iter_mut().zip(places) {
-            *id = place
-                .and_then(|index| items.get(index))
-                .map_or_else(|| digest(&id), item_id);
-        }
-        let record = serde_json::to_string(&known).map_err(crate::malformed)?;
-        updated.push((day.clone(), record));
-    }
-    let mut seen = Cow::Borrowed(seen);
-    if !updated.is_empty() {
-        seen.to_mut().extend(updated);
-    }
-    Ok(seen)
-}
-
 /// The days listed last time. There is nothing to miss on a first sync.
 pub type Seen<'a> = Option<&'a BTreeMap<String, String>>;
 
@@ -372,7 +333,6 @@ pub(super) fn window(source: &Source, base: &Url, raw: &str, seen: Seen<'_>) -> 
     let mut posts = web::posts(source, raw)?;
     posts.iter_mut().for_each(shorten_entry);
     let oldest = posts.iter().filter_map(|post| post.date).min();
-    let seen = seen.map(|seen| with_item_ids(seen, &posts)).transpose()?;
     let mut days: BTreeMap<_, (_, Vec<(String, String)>)> = BTreeMap::new();
     let mut others = Vec::new();
     // Other categories' posts never become part of this source's note.
@@ -398,7 +358,7 @@ pub(super) fn window(source: &Source, base: &Url, raw: &str, seen: Seen<'_>) -> 
             .filter(|(other, _)| *other != id)
             .flat_map(|(_, (_, posts))| posts)
             .chain(&others);
-        let gone = window.add(id, posts, elsewhere, cut_short, seen.as_deref(), |body| {
+        let gone = window.add(id, posts, elsewhere, cut_short, seen, |body| {
             // Markup and the addresses of links are not wording.
             content::clean(body, source.adapter, base).map(|(_, plain)| plain)
         })?;

@@ -21,13 +21,6 @@ export function fixture() {
   // Some steps are code with no file, so take the version from the last file's number.
   db.exec("PRAGMA user_version=" + parseInt(migrations.at(-1)));
   const checked = new Date(Date.now() - 120000).toISOString();
-  // Keep the fixture independent of live endpoints during startup.
-  const bundled = readFileSync("../crates/core/assets/sources.toml", "utf8");
-  for (const match of bundled.matchAll(/\[\[sources\]\]\s+id = "([^"]+)"/g))
-    db.prepare("INSERT INTO seeded_defaults VALUES ('source',?,?)").run(
-      match[1],
-      checked,
-    );
   db.prepare(
     "INSERT INTO app_meta VALUES ('global_last_checked_at',?),('mark_read_mode','manual'),('onboarding_complete','true')",
   ).run(checked);

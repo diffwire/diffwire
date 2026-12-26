@@ -340,18 +340,6 @@ impl Database {
         custom_sources: &[Source],
         complete_onboarding: bool,
     ) -> Result<()> {
-        let tx = self.0.transaction()?;
-        Self::insert_library_sources(&tx, source_ids, custom_sources, complete_onboarding)?;
-        tx.commit()?;
-        Ok(())
-    }
-
-    pub(crate) fn insert_library_sources(
-        tx: &rusqlite::Transaction<'_>,
-        source_ids: &[String],
-        custom_sources: &[Source],
-        complete_onboarding: bool,
-    ) -> Result<()> {
         let library = Catalog::bundled()?;
         let lib_categories: HashMap<&str, &Category> = library
             .categories
@@ -379,11 +367,12 @@ impl Database {
             custom.validate()?;
         }
 
+        let tx = self.0.transaction()?;
         let mut occupied = tx
             .prepare_cached("SELECT id FROM sources")?
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<rusqlite::Result<HashSet<_>>>()?;
-        let mut live: HashSet<String> = categories(tx)?.into_iter().map(|cat| cat.id).collect();
+        let mut live: HashSet<String> = categories(&tx)?.into_iter().map(|cat| cat.id).collect();
         for source in &selected {
             // Skip before creating categories the user may have removed.
             if !occupied.insert(source.id.clone()) {
@@ -404,13 +393,13 @@ impl Database {
                     cursor = cat.parent.as_deref();
                 }
                 for cat in chain.into_iter().rev() {
-                    write_category(tx, cat, true)?;
+                    write_category(&tx, cat, true)?;
                     live.insert(cat.id.clone());
                 }
             }
             let mut to_insert = (*source).clone();
             to_insert.categories.retain(|id| live.contains(id));
-            write_source(tx, &to_insert, true, to_insert.official)?;
+            write_source(&tx, &to_insert, true, to_insert.official)?;
         }
         for custom in custom_sources {
             if !occupied.insert(custom.id.clone()) {
@@ -420,12 +409,12 @@ impl Database {
                 ))
                 .into());
             }
-            write_source(tx, custom, false, false)?;
+            write_source(&tx, custom, false, false)?;
         }
         if complete_onboarding {
-            crate::sync_state::save_meta(tx, "onboarding_complete", "true")?;
+            crate::sync_state::save_meta(&tx, "onboarding_complete", "true")?;
         }
-
+        tx.commit()?;
         Ok(())
     }
 

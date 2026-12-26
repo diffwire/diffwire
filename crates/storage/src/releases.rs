@@ -5,8 +5,7 @@ use crate::{
 use diffwire_core::{
     FIRST_SYNC_RELEASES, FeedBound, FeedCursor, FeedFilter, FeedSnapshot, MAX_ID_BYTES,
     MAX_SOURCE_RELEASES, MAX_TITLE_BYTES, MAX_VERSION_BYTES, Release, ReleaseChannel,
-    ReleaseSummary, ShowPrereleases, Source, StoredRelease, UnreadCounts, daily_notes,
-    gains_bullet, https_url, shorten,
+    ReleaseSummary, ShowPrereleases, StoredRelease, UnreadCounts, gains_bullet, https_url, shorten,
 };
 use jiff::Timestamp;
 use rusqlite::{OptionalExtension, params, params_from_iter};
@@ -664,7 +663,7 @@ fn remember_undated(tx: &rusqlite::Transaction<'_>, cutoff: &str) -> Result<()> 
 
 /// Enough of a column for `shorten` to cut it, or to see that it fits. Text stored before there
 /// were limits can be megabytes long.
-pub(crate) fn start_of(column: &str, limit: usize) -> String {
+fn start_of(column: &str, limit: usize) -> String {
     format!("substr({column},1,{})", limit + 1)
 }
 
@@ -700,57 +699,6 @@ fn stored_release(row: &rusqlite::Row<'_>) -> Result<StoredRelease> {
     })
 }
 
-/// Combine a source's stored posts into daily notes. A day stays unread if any post was.
-pub(crate) fn merge_days(tx: &rusqlite::Transaction<'_>, source: &Source) -> Result<()> {
-    let mut select = tx.prepare(&format!(
-        "SELECT {STORED_RELEASE_COLUMNS} FROM releases
-          WHERE source_id=? AND NOT published_at_estimated ORDER BY release_key"
-    ))?;
-    let mut rows = select.query([&source.id])?;
-    let mut posts = Vec::new();
-    while let Some(row) = rows.next()? {
-        posts.push(stored_release(row)?);
-    }
-    let day = |release: &Release| release.published_at.0.strftime("%Y-%m-%d").to_string();
-    let notes = daily_notes(
-        posts.iter().map(|post| post.release.clone()).collect(),
-        &source.official_web_url,
-    );
-    for note in notes {
-        let mut merged = posts
-            .iter()
-            .filter(|post| day(&post.release) == note.external_id);
-        let Some(keeper) = merged.next() else {
-            continue;
-        };
-        let mut read_at = keeper.read_at;
-        for post in merged {
-            read_at = read_at
-                .zip(post.read_at)
-                .map(|(a, b)| if b.0 > a.0 { b } else { a });
-            tx.execute("DELETE FROM releases WHERE id=?", [&post.id])?;
-        }
-        tx.execute(
-            "UPDATE releases SET external_id=?2,version=?3,channel=?4,title=?5,url=?6,
-                    body_markdown=?7,body_plain=?8,content_hash=?9,read_at=?10
-              WHERE id=?1",
-            params![
-                keeper.id,
-                note.external_id,
-                note.version,
-                note.channel.as_str(),
-                note.title,
-                note.url,
-                note.body_markdown,
-                note.body_plain,
-                note.content_hash,
-                read_at.map(|at| stamp(at.0))
-            ],
-        )?;
-    }
-    Ok(())
-}
-
 impl Database {
     pub const PAGE_SIZE: u16 = 40;
 
@@ -764,46 +712,6 @@ impl Database {
 
     pub(crate) fn show_prereleases(&self) -> Result<bool> {
         Ok(self.settings()?.show_prereleases == ShowPrereleases::On)
-    }
-
-    /// One-time backfill for rows stored before `releases.channel` existed,
-    /// using the single Rust `ReleaseChannel::detect` implementation.
-    pub(crate) fn backfill_channels(&mut self) -> Result<()> {
-        const FLAG: &str = "channels_backfilled_v1";
-        let already: Option<String> = self
-            .0
-            .prepare_cached("SELECT value FROM app_meta WHERE key = ?1")?
-            .query_row([FLAG], |row| row.get(0))
-            .optional()?;
-        if already.is_some() {
-            return Ok(());
-        }
-        let tx = self.0.transaction()?;
-        let rows: Vec<(i64, Option<String>, String, String)> = {
-            let mut stmt =
-                tx.prepare_cached("SELECT release_key, version, title, channel FROM releases")?;
-            let mapped = stmt.query_map([], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-            })?;
-            mapped.collect::<rusqlite::Result<_>>()?
-        };
-        {
-            let mut update =
-                tx.prepare_cached("UPDATE releases SET channel = ?1 WHERE release_key = ?2")?;
-            for (release_key, version, title, current) in rows {
-                let detected = ReleaseChannel::detect(version.as_deref(), &title, false);
-                if detected.as_str() != current {
-                    update.execute(params![detected.as_str(), release_key])?;
-                }
-            }
-        }
-        tx.prepare_cached(
-            "INSERT INTO app_meta(key, value) VALUES (?1, '1')
-             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        )?
-        .execute([FLAG])?;
-        tx.commit()?;
-        Ok(())
     }
 
     pub fn prune_expired(&mut self, at: Timestamp) -> Result<usize> {
@@ -1250,14 +1158,6 @@ mod tests {
             assert!(version.as_ref().unwrap().len() <= MAX_VERSION_BYTES);
             assert!(id.len() <= MAX_STORED_ID_BYTES);
         }
-        // Written directly, as an earlier version did.
-        db.record_check("a", at, diffwire_core::SourceHealthStatus::ParseError, None)
-            .unwrap();
-        db.0.execute("UPDATE source_sync_state SET last_error=?", [&huge])
-            .unwrap();
-        let most = diffwire_core::MAX_MESSAGE_BYTES;
-        let error = |db: &Database| db.sync_states().unwrap().remove(0).last_error.unwrap();
-        assert!(error(&db).len() <= most);
         db.record_check(
             "a",
             at,
@@ -1272,7 +1172,7 @@ mod tests {
                 |row| row.get::<_, i64>(0),
             )
             .unwrap() as usize;
-        assert!(length <= most);
+        assert!(length <= diffwire_core::MAX_MESSAGE_BYTES);
     }
 
     #[test]
