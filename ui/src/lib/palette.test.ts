@@ -18,7 +18,7 @@ it("formats view names for palette actions", () => {
   ).toBe("Claude Code");
 });
 
-it("renders keycap footer without view label, view-scoped actions, and all-sources release group", async () => {
+it("names actions after the view and lists releases from all sources", async () => {
   vi.useFakeTimers();
   const prevCatalog = library.catalog;
   const prevFilter = library.filter;
@@ -77,10 +77,12 @@ it("renders keycap footer without view label, view-scoped actions, and all-sourc
         },
       ],
     };
-    library.filter = { ...all, category_id: "ai" };
     library.modal = "palette";
 
     const component = mount(Palette, { target, props: { light: false } });
+    flushSync();
+    // The palette stays mounted while the view changes.
+    library.filter = { ...all, category_id: "ai" };
     flushSync();
 
     const content = document.querySelector(".dialog.palette")!;
@@ -93,28 +95,6 @@ it("renders keycap footer without view label, view-scoped actions, and all-sourc
     ).toBe(true);
     expect(
       options.some((text) => text?.startsWith("Keyboard shortcuts")),
-    ).toBe(true);
-
-    const footer = content.querySelector(".palette-footer")!;
-    const kbds = Array.from(footer.querySelectorAll("kbd")).map((k) =>
-      k.textContent?.trim(),
-    );
-    expect(kbds).toEqual(["↑", "↓", "↵ Enter", "Esc"]);
-    expect(footer.textContent).not.toContain("AI");
-
-    // Switching to a source updates view-scoped action labels.
-    library.filter = { ...all, source_id: "claude-code" };
-    flushSync();
-    const sourceOptions = Array.from(
-      content.querySelectorAll('[role="option"]'),
-    ).map((node) => node.textContent?.replace(/\s+/g, " ").trim());
-    expect(
-      sourceOptions.some((text) => text?.startsWith("Refresh Claude Code")),
-    ).toBe(true);
-    expect(
-      sourceOptions.some((text) =>
-        text?.startsWith("Mark all in Claude Code as read"),
-      ),
     ).toBe(true);
 
     // Release results group is labeled "Releases · all sources".

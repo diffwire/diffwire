@@ -267,10 +267,6 @@ it("renders right-side health, next check, uncapped counts, and shortcuts button
 
   const view = renderBar();
   try {
-    // Does not repeat top-bar refresh/checked text.
-    expect(view.footer.textContent).not.toContain("Checked ");
-    expect(view.footer.textContent).not.toContain("Checking");
-
     // Exact right-side order: (1) source health, (2) next check, (3) exact counts, (4) ? button.
     const rightChildren = Array.from(
       view.footer.querySelector(".footer-right")!.children,

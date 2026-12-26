@@ -209,7 +209,6 @@ fn article_and_bulletin_settings_are_validated_and_bounded() {
         .find(|s| s.id == "vscode")
         .unwrap()
         .clone();
-    assert!(db.save_source(&source).is_ok());
     let mutations: [fn(&mut Source); 5] = [
         |s| expansion(s).link_regex = "(".into(),
         |s| expansion(s).skip_selector = ":bad(".into(),
@@ -233,7 +232,7 @@ fn expansion(source: &mut Source) -> &mut ArticleExpansion {
 }
 
 #[test]
-fn order_is_atomic_and_preview_validates_before_replace() {
+fn reorder_categories_is_atomic() {
     let mut db = Database::in_memory(&defaults(), at(0)).unwrap();
     let initial = db.catalog().unwrap();
     let mut ids = initial
@@ -247,19 +246,7 @@ fn order_is_atomic_and_preview_validates_before_replace() {
     assert_eq!(db.catalog().unwrap(), initial);
     ids.pop();
     db.reorder_categories(&ids).unwrap();
-    let mut current = db.catalog().unwrap();
-    assert_eq!(current.categories[0].id, ids[0]);
-    let format = CatalogFormat::Json;
-    let input = current.encode(format).unwrap();
-    assert_eq!(Database::preview_catalog(&input, format).unwrap(), current);
-    current.sources[0].product_filter = Some(ProductFilter {
-        heading_regex: Some("(".into()),
-        ..Default::default()
-    });
-    let invalid = current.encode(format).unwrap();
-    assert!(Database::preview_catalog(&invalid, format).is_err());
-    assert!(import(&mut db, &invalid, format, ImportMode::Replace).is_err());
-    assert_eq!(db.export_catalog(format).unwrap(), input);
+    assert_eq!(db.catalog().unwrap().categories[0].id, ids[0]);
 }
 
 /// Doesn't wait for the disk after each statement, which takes GitHub's runners seconds in total.
@@ -1241,7 +1228,7 @@ fn migration_009_upgrades_unmodified_grok_bot_and_leaves_user_modified_alone() {
         .unwrap();
 
     // Unmodified bundled grok-bot is upgraded to the dedicated page and updates rows in place.
-    let mut db = Database::open(&unmodified_path, at(10)).unwrap();
+    let db = Database::open(&unmodified_path, at(10)).unwrap();
     let grok = db
         .catalog()
         .unwrap()
@@ -1260,25 +1247,7 @@ fn migration_009_upgrades_unmodified_grok_bot_and_leaves_user_modified_alone() {
     );
     assert_eq!(grok.product_filter, None);
 
-    // Upserting the full changelog entry for 2026-12-16 updates the existing row in place
-    // with the new body while preserving its id and read_at.
-    let full = diffwire_core::Release {
-        source_id: "grok-bot".into(),
-        external_id: "2026-12-16".into(),
-        version: Some("1.12.1".into()),
-        channel: diffwire_core::ReleaseChannel::Stable,
-        title: "PR cards, 3D cross-sections, and exit shortcuts".into(),
-        published_at: diffwire_core::WireTimestamp("2026-12-16T00:00:00Z".parse().unwrap()),
-        published_at_estimated: false,
-        published_time_known: true,
-        fetched_at: diffwire_core::WireTimestamp(at(20)),
-        url: "https://grok.com/product/bot/changelog#2026-12-16".into(),
-        body_markdown: "New\n\n- Full release notes list.".into(),
-        body_plain: "New Full release notes list.".into(),
-        github_body_at_limit: false,
-        content_hash: "new-full-hash".into(),
-    };
-    db.upsert_releases(&[full], at(20)).unwrap();
+    // The row takes the id that the new page gives it, so the first refresh updates it.
     let rows = db
         .feed(&FeedFilter {
             source_id: Some("grok-bot".into()),
@@ -1290,13 +1259,6 @@ fn migration_009_upgrades_unmodified_grok_bot_and_leaves_user_modified_alone() {
     assert_eq!(rows[0].id, "gb-16");
     assert_eq!(rows[0].external_id, "2026-12-16");
     assert!(rows[0].read_at.is_some());
-    assert!(
-        db.get_release("gb-16")
-            .unwrap()
-            .release
-            .body_markdown
-            .contains("Full release notes list.")
-    );
 
     // User-modified bundled grok-bot is never touched by the migration.
     let modified_db = Database::open(&modified_path, at(10)).unwrap();

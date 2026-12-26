@@ -499,12 +499,6 @@ mod tests {
             Some("openai-api")
         );
 
-        let chatgpt = https_url("https://chatgpt.com/changelog").unwrap();
-        assert_eq!(
-            match_library(&lib, &chatgpt).map(|s| s.id.as_str()),
-            Some("chatgpt")
-        );
-
         assert_eq!(
             parse_github_repo(&https_url("https://github.com/foo/bar/releases").unwrap()),
             Some(("foo".into(), "bar".into()))

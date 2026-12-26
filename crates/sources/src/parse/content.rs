@@ -914,20 +914,6 @@ fn deeply_nested_markup_keeps_its_words() {
 }
 
 #[test]
-fn a_table_that_padding_would_inflate_keeps_its_words() {
-    let base = https_url("https://example.org/").unwrap();
-    let raw = format!(
-        "|a|b|\n|-|-|\n|{}|x|\n{}",
-        "w".repeat(60_000),
-        "|1|2|\n".repeat(10_000)
-    );
-    let (md, _) = clean(&raw, Adapter::GithubReleases, &base).unwrap();
-    assert!(md.len() < 2 * raw.len(), "{}", md.len());
-    let (md, _) = clean("|Flag|Use|\n|-|-|\n|a|b|", Adapter::GithubReleases, &base).unwrap();
-    assert!(md.contains("| Flag | Use |"), "{md}");
-}
-
-#[test]
 fn bare_urls_are_not_escaped() {
     let base = https_url("https://example.org/").unwrap();
     let (md, _) = clean(

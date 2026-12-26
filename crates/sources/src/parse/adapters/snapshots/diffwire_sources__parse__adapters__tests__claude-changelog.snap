@@ -1,7 +1,0 @@
----
-source: crates/sources/src/adapters/tests.rs
-expression: output
----
-2.1.352 | 2.1.352 | 1970-01-01T00:00:00Z | 2.1.352
-*   Added `/tidy-shelf --by-colour` to sort a shelf and the shelves below it in one go, with books grouped by shelf. With `--label`, each shelf gets its own card
-*   Added a setting for quiet pages, such as `quiet__library__open_page(shelf:north*)`

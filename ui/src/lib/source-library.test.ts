@@ -83,10 +83,11 @@ describe("SourceLibrary", () => {
     expect(boxes.filter((b) => b.checked)).toHaveLength(2);
     expect(target.querySelector(".library-warning")).toBeNull();
 
-    // Tick 11 more GitHub sources (total 13 > 12) -> warning appears
-    for (const box of boxes.slice(2, 13)) {
-      box.click();
-    }
+    // 12 GitHub sources are fine, and one more shows the warning.
+    for (const box of boxes.slice(2, 12)) box.click();
+    flushSync();
+    expect(target.querySelector(".library-warning")).toBeNull();
+    boxes[12].click();
     flushSync();
     expect(target.querySelector(".library-warning")?.textContent).toContain(
       "60 requests/hour",

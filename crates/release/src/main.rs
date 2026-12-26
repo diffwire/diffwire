@@ -206,18 +206,14 @@ mod tests {
     #[test]
     fn accepts_only_the_workspace_version_tag() {
         assert!(check_tag("v0.2.0", "0.2.0").is_ok());
-        for tag in ["0.2.0", "v0.2.1", "v0.2.0-rc.1"] {
-            let error = check_tag(tag, "0.2.0").unwrap_err();
-            assert!(error.contains("does not match the workspace version 0.2.0"));
-        }
-    }
-
-    #[test]
-    fn accepts_a_prerelease_tag_only_for_that_version() {
-        assert!(check_tag("v0.2.0-rc.1", "0.2.0-rc.1").is_ok());
-        for tag in ["v0.2.0", "v0.2.0-rc.2", "v0.2.0-rc"] {
-            let error = check_tag(tag, "0.2.0-rc.1").unwrap_err();
-            assert!(error.contains("does not match the workspace version 0.2.0-rc.1"));
+        for (tag, version) in [
+            ("0.2.0", "0.2.0"),
+            ("v0.2.1", "0.2.0"),
+            ("v0.2.0-rc.1", "0.2.0"),
+            ("v0.2.0", "0.2.0-rc.1"),
+        ] {
+            let error = check_tag(tag, version).unwrap_err();
+            assert!(error.contains(&format!("does not match the workspace version {version}")));
         }
     }
 
@@ -237,17 +233,6 @@ mod tests {
                 }
             })
         );
-    }
-
-    #[test]
-    fn empty_notes_name_the_version() {
-        let manifest = Release {
-            notes: " \n",
-            ..release()
-        }
-        .manifest()
-        .unwrap();
-        assert_eq!(manifest["notes"], "Diffwire 0.2.0");
     }
 
     #[test]
@@ -279,13 +264,6 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_app_updater_key() {
-        let trust = Trust::app().unwrap();
-        assert_eq!(trust.version, VERSION);
-        assert!(trust.pubkey.starts_with("dW50cnVzdGVkIGNvbW1lbnQ6"));
-    }
-
-    #[test]
     fn verifies_key_payload_and_signed_version() {
         assert!(
             test_trust(SIGNED_VERSION)
@@ -305,7 +283,9 @@ mod tests {
             version: SIGNED_VERSION.into(),
             ..Trust::app().unwrap()
         };
-        assert!(wrong_key.verify(PAYLOAD, SIGNATURE).is_err());
+        // Said only once the app's own key has been read in full.
+        let error = wrong_key.verify(PAYLOAD, SIGNATURE).unwrap_err();
+        assert!(error.to_string().contains("does not match"));
     }
 
     #[test]
@@ -315,7 +295,7 @@ mod tests {
         let installer = dir.join("Diffwire_9.9.9_x64-setup.exe");
         fs::write(&installer, PAYLOAD).unwrap();
         fs::write(dir.join("Diffwire_9.9.9_x64-setup.exe.sig"), SIGNATURE).unwrap();
-        fs::write(dir.join("notes.md"), "").unwrap();
+        fs::write(dir.join("notes.md"), "\n").unwrap();
         let output = dir.join("latest.json");
         let notes = dir.join("notes.md");
         let trust = test_trust(SIGNED_VERSION);

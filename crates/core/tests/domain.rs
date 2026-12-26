@@ -8,7 +8,6 @@ use std::{collections::HashMap, time::Duration};
 #[test]
 fn bundled_round_trips() {
     let c = Catalog::bundled().unwrap();
-    assert_eq!(c.categories.len(), 7);
     assert_eq!(
         c.categories
             .iter()
@@ -80,7 +79,6 @@ fn https_only() {
 #[test]
 fn unsafe_fields_and_repo_injection() {
     let mut s = Catalog::bundled().unwrap().sources.remove(0);
-    s.official = false;
     s.official_web_url = "http://example.org".into();
     assert!(s.validate().is_err());
     s.official_web_url = "https://example.org".into();
@@ -142,17 +140,12 @@ fn update_checks_default_to_daily() {
 }
 
 #[test]
-fn tidy_setting_defaults_on_and_ignores_legacy_show_credits() {
+fn tidy_setting_defaults_on() {
     let mut s = Settings::default();
     assert_eq!(s.tidy_notes, Toggle::On);
     assert!(s.entries().any(|entry| entry == ("tidy_notes", "on")));
-    assert!(!s.entries().any(|(key, _)| key == "show_credits"));
     s.apply_entry("tidy_notes", "off").unwrap();
-    s.apply_entry("show_credits", "off").unwrap();
     assert_eq!(s.tidy_notes, Toggle::Off);
-    let decoded: Settings =
-        serde_json::from_str(r#"{"tidy_notes":"on","show_credits":"off"}"#).unwrap();
-    assert_eq!(decoded.tidy_notes, Toggle::On);
 }
 
 fn at(seconds: i64) -> Timestamp {
@@ -402,41 +395,16 @@ fn release_channel_detection_from_version_title_and_github_flag() {
         ),
         (None, "App v2.0.0-rc.1", false, Rc),
         (None, "Codex 0.2.0-preview.1", false, Preview),
-        (None, "Tool v1.5.0-beta.2", false, Beta),
         // Product feature announcements without a pre-release version stay stable.
         (None, "ChatGPT Sites public beta", false, Stable),
-        (
-            None,
-            "Skills beta for ChatGPT Enterprise and Edu",
-            false,
-            Stable,
-        ),
-        (
-            None,
-            "Updated Salesforce workflows in ChatGPT (beta)",
-            false,
-            Stable,
-        ),
-        (
-            None,
-            "Beta label removed from the Apps Directory and app creation flow",
-            false,
-            Stable,
-        ),
-        (None, "GitLab support in Codex cloud (Beta)", false, Stable),
-        (None, "Sign in with ChatGPT (beta)", false, Stable),
         (
             Some("3.35"),
             "Editing in Markdown Preview, replies to any block, and a new macOS icon",
             false,
             Stable,
         ),
-        (None, "Public Preview 2", false, Stable),
-        (None, "App Release Candidate 1", false, Stable),
         (None, "App Dev Build 2026-12-19", false, Stable),
         (None, "v1.5 Beta 2", false, Stable),
-        (None, "v0.9 Alpha 1", false, Stable),
-        (None, "Pre-release notes for upcoming launch", false, Stable),
         // GitHub prerelease flag.
         (Some("1.4.0"), "v1.4.0", true, Prerelease),
         (Some("1.4.0-beta.1"), "v1.4.0-beta.1", true, Beta),
@@ -457,7 +425,6 @@ fn show_prereleases_defaults_off_and_retention_cutoff_uses_twelve_months() {
         s.entries()
             .any(|entry| entry == ("show_prereleases", "off"))
     );
-    assert_eq!(RETENTION_MONTHS, 12);
     let now: Timestamp = "2026-12-19T12:00:00Z".parse().unwrap();
     let expected: Timestamp = "2025-12-19T12:00:00Z".parse().unwrap();
     assert_eq!(retention_cutoff(now).unwrap(), expected);

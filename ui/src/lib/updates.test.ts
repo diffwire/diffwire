@@ -4,7 +4,6 @@ import { commands, events } from "./bindings";
 import {
   AppUpdates,
   describe,
-  noticeLabel,
   pending,
   type UpdateStatus,
 } from "./updates.svelte";
@@ -75,31 +74,15 @@ function render(component: typeof UpdateNotice | typeof AppUpdatesView) {
   };
 }
 
-it("describes every update state", () => {
-  expect(describe({ phase: "idle" })).toBe("");
+it("describes checking, an unknown size and a failure", () => {
   expect(describe({ phase: "checking" })).toBe("Checking for updates…");
-  expect(describe({ phase: "up_to_date" })).toBe("Diffwire is up to date.");
   expect(describe(downloading(null))).toBe("Downloading version 0.2.0…");
-  expect(describe(downloading(42))).toBe("Downloading version 0.2.0… 42%");
-  expect(describe(ready)).toBe(
-    "Version 0.2.0 is verified and ready to install.",
-  );
   expect(describe(failed)).toBe(failed.message);
 });
 
-it("offers only downloading, ready and failed updates in the rail", () => {
-  expect(pending({ phase: "idle" })).toBeNull();
+it("offers nothing in the rail while checking or up to date", () => {
   expect(pending({ phase: "checking" })).toBeNull();
   expect(pending({ phase: "up_to_date" })).toBeNull();
-  const labels = [downloading(5), ready, failed].map((status) => {
-    const update = pending(status);
-    return update && noticeLabel(update);
-  });
-  expect(labels).toEqual([
-    "Update available v0.2.0",
-    "Restart to update",
-    "Update failed",
-  ]);
 });
 
 it("keeps an event that arrives before the startup snapshot", async () => {

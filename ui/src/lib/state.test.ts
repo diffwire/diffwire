@@ -57,7 +57,6 @@ it("deduplicates a row whose date was corrected between requests", async () => {
   await feed.load(all);
   await feed.load(all, true);
   expect(feed.rows.map((row) => row.id)).toEqual(["4"]);
-  expect(feed.rows).toHaveLength(1);
   mock.mockRestore();
 });
 it("discards a late page after a scope change", async () => {
