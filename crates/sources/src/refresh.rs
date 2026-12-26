@@ -138,7 +138,7 @@ const MAX_DIRECTORY_FILES: usize = 50;
 const MAX_DETAIL_PRODUCTS: usize = 16;
 /// Bump when adapter parsing changes so cached ETag/Last-Modified validators
 /// do not short-circuit a one-time re-fetch of updated release bodies.
-const PARSER_REVISION: u32 = 10;
+const PARSER_REVISION: u32 = 11;
 pub struct RefreshService {
     db: Arc<Mutex<Database>>,
     client: Client,
