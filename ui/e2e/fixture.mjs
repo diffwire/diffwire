@@ -18,7 +18,7 @@ export function fixture() {
     .sort();
   for (const file of migrations)
     db.exec(readFileSync(join(scripts, file), "utf8"));
-  // Some steps are code with no file, so take the version from the last file's number.
+  // Some steps have no file, so take the version from the last file's number.
   db.exec("PRAGMA user_version=" + parseInt(migrations.at(-1)));
   const checked = new Date(Date.now() - 120000).toISOString();
   db.prepare(

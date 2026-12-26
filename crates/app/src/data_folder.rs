@@ -3,7 +3,7 @@
 //! "Delete the application data" option removes exactly this folder.
 
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The default database path for the app with this Tauri identifier, in a folder that exists.
 pub fn default_db_path(identifier: &str) -> Result<PathBuf, Box<dyn Error>> {
@@ -12,6 +12,10 @@ pub fn default_db_path(identifier: &str) -> Result<PathBuf, Box<dyn Error>> {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .ok_or("LOCALAPPDATA unavailable")?;
+    db_path_in(&base, identifier)
+}
+
+fn db_path_in(base: &Path, identifier: &str) -> Result<PathBuf, Box<dyn Error>> {
     let folder = base.join(identifier);
     std::fs::create_dir_all(&folder).map_err(|error| {
         format!(
@@ -20,4 +24,20 @@ pub fn default_db_path(identifier: &str) -> Result<PathBuf, Box<dyn Error>> {
         )
     })?;
     Ok(folder.join("notes.db"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_the_missing_data_folder() {
+        let base = tempfile::tempdir().unwrap();
+        let path = db_path_in(base.path(), "io.github.diffwire").unwrap();
+        let folder = base.path().join("io.github.diffwire");
+        assert_eq!(path, folder.join("notes.db"));
+        assert!(folder.is_dir());
+        // A later start finds the folder already there.
+        assert_eq!(db_path_in(base.path(), "io.github.diffwire").unwrap(), path);
+    }
 }
