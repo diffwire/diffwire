@@ -70,14 +70,21 @@ fn import_modes_and_retained_history() {
 }
 
 #[test]
-fn invalid_replace_is_non_destructive() {
+fn http_addresses_are_refused_on_import() {
     let mut db = populated();
-    let invalid = db
-        .export_catalog(CatalogFormat::Json)
-        .unwrap()
-        .replace("https:", "http:");
-    assert!(import(&mut db, &invalid, CatalogFormat::Json, ImportMode::Replace).is_err());
-    assert_eq!(db.catalog().unwrap(), defaults());
+    for website in [false, true] {
+        let mut invalid = defaults();
+        let source = &mut invalid.sources[0];
+        if website {
+            source.official_web_url = "http://publisher.example/".into();
+        } else {
+            source.url = Some("http://mirror.example/feed".into());
+        }
+        let json = serde_json::to_string(&invalid).unwrap();
+        assert!(Database::preview_catalog(&json, CatalogFormat::Json).is_err());
+        assert!(db.apply_catalog(&invalid, ImportMode::Replace).is_err());
+        assert_eq!(db.catalog().unwrap(), defaults());
+    }
 }
 
 #[test]
@@ -160,7 +167,7 @@ fn source_url_round_trips_exactly_as_entered() {
 }
 
 #[test]
-fn invalid_parsers_are_rejected_on_save_and_import() {
+fn invalid_parsers_are_rejected_on_save_and_import_without_losing_anything() {
     let catalog = Catalog::bundled().unwrap();
     let mut db = Database::in_memory(&catalog, at(0)).unwrap();
     let original = db.catalog().unwrap();
@@ -178,9 +185,15 @@ fn invalid_parsers_are_rejected_on_save_and_import() {
             _ => filter.heading_regex = Some("(".into()),
         }
         assert!(db.save_source(source).is_err());
+        // Replace deletes another source before it reaches the invalid one.
+        let id = source.id.clone();
+        let other = invalid.sources.iter().position(|s| s.id != id).unwrap();
+        invalid.sources.remove(other);
         let json = serde_json::to_string(&invalid).unwrap();
+        assert!(Database::preview_catalog(&json, CatalogFormat::Json).is_err());
+        // The preview is not the only guard.
         for mode in [ImportMode::Merge, ImportMode::Replace] {
-            assert!(import(&mut db, &json, CatalogFormat::Json, mode).is_err());
+            assert!(db.apply_catalog(&invalid, mode).is_err());
             assert_eq!(db.catalog().unwrap(), original);
         }
     }
