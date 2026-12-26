@@ -103,7 +103,7 @@ The main commands are below; the generated contract lists them all.
 | `refresh_all(force)`, `refresh_source(id, force)`, `refresh_category(id, force)` | Share one service. Progress arrives by event. Processed rows do not measure new arrivals. |
 | `open_link(url)` | Validate HTTPS in Rust and open through the opener plugin. No general shell or opener permission is exposed to the webview. |
 
-- `sync-event` carries a discriminated union of started, recently checked, checking, checked, failed and completed. Started lists only due sources. Recently checked names a GitHub source that a manual refresh skipped. A checked source can have a persisted error. Failed covers unfinished work.
+- `sync-event` carries a discriminated union of started, recently checked, checking, checked, failed and completed. Started lists only due sources. Recently checked says that a manual refresh skipped a GitHub source. A checked source can have a persisted error. Failed covers unfinished work.
 - `unread-changed` invalidates counts after read changes or successful checks. The UI queries fresh counts and ignores late responses. A refresh with new results offers Jump to newest to preserve reading position.
 
 *Why this keeps cached notes always visible:* Errors (`Offline`, `BlockedByHost`, `RateLimited`, `ParseError`) only update `source_sync_state` (`last_checked_at`, `last_status`, `last_error`) and never delete or hide rows in `releases`.

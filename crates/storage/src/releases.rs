@@ -670,7 +670,7 @@ const OFFICIAL_RELEASE: &str =
     "(official AND (SELECT official FROM sources WHERE id=releases.source_id))";
 
 const STORED_RELEASE_COLUMNS: &str = "id,source_id,external_id,version,channel,title,published_at,
-     fetched_at,url,body_markdown,body_plain,content_hash,read_at,
+     fetched_at,url,body_markdown,body_plain,content_hash,
      published_at_estimated,published_time_known,github_body_at_limit";
 
 fn stored_release(row: &rusqlite::Row<'_>) -> Result<StoredRelease> {
@@ -683,16 +683,15 @@ fn stored_release(row: &rusqlite::Row<'_>) -> Result<StoredRelease> {
             channel: row.get::<_, String>(4)?.parse()?,
             title: row.get(5)?,
             published_at: read_stamp(row, 6)?,
-            published_at_estimated: row.get(13)?,
-            published_time_known: row.get(14)?,
+            published_at_estimated: row.get(12)?,
+            published_time_known: row.get(13)?,
             fetched_at: read_stamp(row, 7)?,
             url: row.get(8)?,
             body_markdown: row.get(9)?,
             body_plain: row.get(10)?,
             content_hash: row.get(11)?,
-            github_body_at_limit: row.get(15)?,
+            github_body_at_limit: row.get(14)?,
         },
-        read_at: optional_stamp(row, 12)?,
     })
 }
 

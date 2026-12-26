@@ -237,8 +237,6 @@ pub struct Release {
 pub struct StoredRelease {
     pub id: String,
     pub release: Release,
-    /// None indicates unread.
-    pub read_at: Option<WireTimestamp>,
 }
 
 text_enum! {
