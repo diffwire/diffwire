@@ -32,6 +32,10 @@ fn starts_with_any(text: &str, prefixes: &[String]) -> bool {
     prefixes.iter().any(|prefix| text.starts_with(prefix))
 }
 
+fn optional_regex(text: Option<&str>) -> Result<Option<Regex>> {
+    text.map(Regex::new).transpose().map_err(malformed)
+}
+
 /// How a source reads the full articles that its feed links to, if it does.
 pub fn article_expansion(source: &Source) -> Option<&ArticleExpansion> {
     source
@@ -106,9 +110,6 @@ fn strip_date_label(raw: &str) -> (bool, String) {
 
 fn date(raw: &str) -> Option<Timestamp> {
     let (_, candidate) = strip_date_label(raw);
-    if candidate.is_empty() {
-        return None;
-    }
     candidate
         .parse()
         .ok()
@@ -142,9 +143,6 @@ fn date_with_now(raw: &str, now: Timestamp) -> Option<Timestamp> {
         return Some(exact);
     }
     let (_, candidate) = strip_date_label(raw);
-    if candidate.is_empty() {
-        return None;
-    }
     let today = jiff::tz::Offset::UTC.to_datetime(now).date();
     let current_year = today.year();
     for fmt in ["%B %d %Y", "%b %d %Y"] {
@@ -285,20 +283,9 @@ pub fn parse_since(
     }
     let mut window = daily::window(source, base, raw, seen)?;
     let version = VERSION.as_ref().map_err(malformed)?;
-    let tag_pattern = source
-        .product_filter
-        .as_ref()
-        .and_then(|filter| filter.tag_regex.as_ref())
-        .map(|pattern| Regex::new(pattern))
-        .transpose()
-        .map_err(malformed)?;
-    let heading = source
-        .product_filter
-        .as_ref()
-        .and_then(|filter| filter.heading_regex.as_ref())
-        .map(|pattern| Regex::new(pattern))
-        .transpose()
-        .map_err(malformed)?;
+    let filter = source.product_filter.as_ref();
+    let tag_pattern = optional_regex(filter.and_then(|filter| filter.tag_regex.as_deref()))?;
+    let heading = optional_regex(filter.and_then(|filter| filter.heading_regex.as_deref()))?;
     let mut cached_articles = false;
     let entries = match source.adapter {
         Adapter::GithubChangelog => github::changelog(raw, version)?,

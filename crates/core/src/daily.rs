@@ -109,9 +109,8 @@ fn topics(posts: &[Release]) -> (Vec<Vec<&Release>>, Vec<&Release>) {
             topic
         })
         .collect::<Vec<_>>();
-    let mut others: Vec<_> = others.into_iter().flatten().collect();
-    others.sort_unstable();
-    (topics, others.into_iter().map(|i| &posts[i]).collect())
+    let others = others.into_iter().flatten().map(|i| &posts[i]);
+    (topics, others.collect())
 }
 
 /// Each version in a title that follows a name, as in `Opus 5.6`.
@@ -237,7 +236,7 @@ impl Wording {
 
     /// How much of two texts is the same words, in percent. Long words say more than short
     /// ones, and two texts without words say nothing.
-    pub fn alikeness(&self, other: &Self) -> usize {
+    fn alikeness(&self, other: &Self) -> usize {
         let shared: usize = self
             .words
             .iter()

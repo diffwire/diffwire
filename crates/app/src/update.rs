@@ -103,7 +103,6 @@ impl Machine {
     }
 
     fn found(&mut self, version: String, notes: Option<String>) {
-        self.before_check = None;
         self.downloaded = 0;
         self.status = UpdateStatus::Downloading {
             version,
@@ -113,7 +112,6 @@ impl Machine {
     }
 
     fn up_to_date(&mut self) {
-        self.before_check = None;
         self.status = UpdateStatus::UpToDate;
     }
 
@@ -376,9 +374,6 @@ mod tests {
         machine.check_failed();
         assert_eq!(machine.status, failed);
         assert!(machine.begin_check());
-        machine.up_to_date();
-        machine.check_failed();
-        assert_eq!(machine.status, UpdateStatus::Idle, "nothing to restore");
     }
 
     #[test]

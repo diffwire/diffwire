@@ -217,7 +217,6 @@ pub struct Release {
     pub source_id: String,
     pub external_id: String,
     pub version: Option<String>,
-    #[serde(default)]
     pub channel: ReleaseChannel,
     pub title: String,
     pub published_at: WireTimestamp,
@@ -234,14 +233,10 @@ pub struct Release {
     pub content_hash: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredRelease {
     pub id: String,
     pub release: Release,
-    /// Local arrival, independent of publication and later fetches.
-    pub first_seen_at: WireTimestamp,
-    /// None indicates unread.
-    pub read_at: Option<WireTimestamp>,
 }
 
 text_enum! {
@@ -340,7 +335,7 @@ pub struct TidySection {
     pub count: u32,
     /// Plural noun for "Show all N <item_noun>" controls (e.g. "fixes").
     pub item_noun: String,
-    /// True when the section is collapsed by default (Maintenance).
+    /// True when the section is collapsed by default (Full changelog, Maintenance).
     pub collapsed: bool,
     /// True when the section is visually emphasised (Breaking Changes, Security).
     pub emphasized: bool,
@@ -401,13 +396,12 @@ pub struct FeedBound {
     pub ceiling: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct ReleaseSummary {
     pub id: String,
     pub source_id: String,
     pub external_id: String,
     pub version: Option<String>,
-    #[serde(default)]
     pub channel: ReleaseChannel,
     pub title: String,
     pub display_title: String,
@@ -430,7 +424,7 @@ pub struct FeedCursor {
     pub id: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct FeedSnapshot {
     pub rows: Vec<ReleaseSummary>,
     pub next: Option<FeedCursor>,
@@ -439,7 +433,7 @@ pub struct FeedSnapshot {
     pub unread: u32,
 }
 
-#[derive(Default, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Default, Debug, PartialEq, Eq, Serialize, specta::Type)]
 pub struct UnreadCounts {
     pub total_unread: u32,
     pub by_source: BTreeMap<String, u32>,
@@ -604,7 +598,7 @@ text_enum! {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct SyncState {
     pub source_id: String,
     pub last_checked_at: Option<WireTimestamp>,
@@ -613,16 +607,15 @@ pub struct SyncState {
     pub last_error: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 pub struct PreviewEntry {
     pub title: String,
     pub version: Option<String>,
     pub published_at: WireTimestamp,
     pub published_at_estimated: bool,
-    pub published_time_known: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum DiscoverResult {
     Found {

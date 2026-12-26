@@ -228,7 +228,7 @@ pub fn tidy_release(release: &Release) -> TidyNotes {
 /// Produce an on-the-fly tidied view of a stored release using its source display name
 /// to normalise version-only release titles.
 pub fn tidy_release_with_source(release: &Release, source_name: Option<&str>) -> TidyNotes {
-    let mut notes = tidy_article(
+    tidy_article(
         &release.body_markdown,
         &release.title,
         release.version.as_deref(),
@@ -240,10 +240,7 @@ pub fn tidy_release_with_source(release: &Release, source_name: Option<&str>) ->
                 .to_datetime(release.published_at.0)
                 .date()
         }),
-    );
-    notes.title =
-        diffwire_core::tidy_title(&release.title, source_name, release.version.as_deref());
-    notes
+    )
 }
 
 /// Tidy Markdown on its own.
@@ -330,7 +327,7 @@ fn tidy_article(
     source_name: Option<&str>,
     published: Option<jiff::civil::Date>,
 ) -> TidyNotes {
-    let display_title = diffwire_core::tidy_title(title, None, version);
+    let display_title = diffwire_core::tidy_title(title, source_name, version);
     let normalized = normalize_structure(markdown);
     if normalized.trim().is_empty() {
         return TidyNotes {
@@ -560,26 +557,16 @@ fn strip_at_handles(text: &str) -> (String, bool) {
     let Some(re) = AT_HANDLE.as_ref() else {
         return (text.to_owned(), false);
     };
-    let mut out = String::with_capacity(text.len());
-    let mut last = 0;
     let mut found = false;
-    for caps in re.captures_iter(text) {
-        let Some(full) = caps.get(0) else {
-            continue;
-        };
-        if !has_valid_handle_boundary(text, full.end()) {
-            continue;
+    let stripped = re.replace_all(text, |caps: &regex::Captures<'_>| {
+        let end = caps.get(0).map(|handle| handle.end());
+        if !end.is_some_and(|end| has_valid_handle_boundary(text, end)) {
+            return caps[0].to_owned();
         }
         found = true;
-        out.push_str(&text[last..full.start()]);
-        if let Some(lead) = caps.get(1) {
-            out.push_str(lead.as_str());
-        }
-        out.push(' ');
-        last = full.end();
-    }
-    out.push_str(&text[last..]);
-    (out, found)
+        format!("{} ", &caps[1])
+    });
+    (stripped.into_owned(), found)
 }
 
 /// The byte ranges of a line's inline code, in order.
@@ -637,13 +624,7 @@ fn is_inside_inline_code(line: &str, target: usize) -> bool {
 
 fn is_avatar_or_handle_only_line(line: &str, allow_bare_handles: bool) -> bool {
     let trimmed = line.trim();
-    if trimmed.is_empty() {
-        return false;
-    }
     let stripped = trimmed.strip_prefix("- ").unwrap_or(trimmed).trim();
-    if stripped.is_empty() {
-        return false;
-    }
     // Check if the line contains credit tokens and nothing meaningful remains after stripping them.
     // Outside an explicit Contributors section, require an avatar/GitHub profile link so bare
     // feature bullets like "- @mentions" or "- @plugin-creator" are never misclassified.
@@ -775,10 +756,7 @@ fn extract_sections_and_credits(normalized: &str) -> Extracted {
         } else if mode == SectionMode::Normal {
             // Plain text line like "Recent releases" (e.g. from <summary>Recent releases</summary>)
             // followed by a list or blank line + list.
-            let next_non_empty = lines[idx + 1..]
-                .iter()
-                .copied()
-                .find(|l| !l.trim().is_empty());
+            let next_non_empty = classify::next_non_empty_line(&lines, idx + 1);
             if next_non_empty
                 .is_some_and(|n| is_match(&UNORDERED_LIST, n) || is_match(&ORDERED_LIST, n))
             {
@@ -822,10 +800,7 @@ fn extract_sections_and_credits(normalized: &str) -> Extracted {
             }
             // Keep a "Full Changelog" section heading when followed by change bullets;
             // drop standalone dead compare lines like "**Full Changelog**: v0.1...v0.2".
-            let followed_by_list = lines[idx + 1..]
-                .iter()
-                .copied()
-                .find(|l| !l.trim().is_empty())
+            let followed_by_list = classify::next_non_empty_line(&lines, idx + 1)
                 .is_some_and(|n| is_match(&UNORDERED_LIST, n) || is_match(&ORDERED_LIST, n));
             if followed_by_list && !line.contains("...") {
                 body_lines.push(line.to_owned());
@@ -930,7 +905,6 @@ fn extract_explicit_author_links(suffix: &str) -> Vec<String> {
         return Vec::new();
     };
     let mut handles = Vec::new();
-    let mut seen = HashSet::new();
     for caps in re.captures_iter(suffix) {
         let label_handle = normalize_handle(&caps[1]);
         let url_handle = normalize_handle(&format!("{}{}", &caps[2], &caps[3]));
@@ -941,14 +915,11 @@ fn extract_explicit_author_links(suffix: &str) -> Vec<String> {
         {
             return Vec::new();
         }
-        let handle = if url_handle.ends_with("[bot]") {
+        handles.push(if url_handle.ends_with("[bot]") {
             url_handle
         } else {
             label_handle
-        };
-        if seen.insert(handle.to_ascii_lowercase()) {
-            handles.push(handle);
-        }
+        });
     }
     handles
 }
@@ -957,9 +928,6 @@ fn extract_explicit_author_links(suffix: &str) -> Vec<String> {
 /// keeping the change text and any PR link. Returns the cleaned line and extracted handles.
 fn strip_inline_credit_suffix(line: &str) -> (String, Vec<String>) {
     let trimmed = line.trim_end();
-    if trimmed.is_empty() {
-        return (line.to_owned(), Vec::new());
-    }
     let mut current = trimmed.to_owned();
     let mut handles = Vec::new();
 
@@ -1003,9 +971,7 @@ fn strip_inline_credit_suffix(line: &str) -> (String, Vec<String>) {
         }
     }
 
-    for _ in 0..4 {
-        let mut matched = false;
-
+    'credits: for _ in 0..4 {
         // 1. "(<PR link or #123> by @user)" — check before TRAILING_BY_CREDIT so the
         //    opening parenthesis and PR reference are matched together.
         // 2. "by @user [in <PR link or #123> | (<PR link or #123>)]"
@@ -1053,57 +1019,40 @@ fn strip_inline_credit_suffix(line: &str) -> (String, Vec<String>) {
                 }
             }
             current = next;
-            matched = true;
-            break;
-        }
-        if matched {
-            continue;
+            continue 'credits;
         }
 
         // 3. Trailing parenthesized handle(s): "(@user)" or "([@user](https://github.com/user))"
-        if let Some(re) = TRAILING_PAREN_AUTHOR.as_ref()
-            && let Some(m) = re.find(&current)
-            && !is_inside_inline_code(&current, m.start())
-        {
-            let suffix_handles = extract_handles(m.as_str());
-            if !suffix_handles.is_empty() {
-                handles.extend(suffix_handles);
-                let mut next = current[..m.start()]
-                    .trim_end_matches([' ', '\t', ',', ';', '—', '–'])
-                    .to_owned();
-                if trimmed.ends_with('.')
-                    && !next.ends_with(['.', '!', '?', ')', '`', ']'])
-                    && !next.trim().is_empty()
-                    && !next.trim_end().ends_with('-')
-                {
-                    next.push('.');
-                }
-                current = next;
-                continue;
-            }
-        }
-
         // 4. Codex-style trailing author link(s): "[@alice-dev](https://github.com/alice-dev)"
-        if let Some(re) = TRAILING_AUTHOR_LINK.as_ref()
-            && let Some(m) = re.find(&current)
-            && !is_inside_inline_code(&current, m.start())
-        {
-            let suffix_handles = extract_explicit_author_links(m.as_str());
-            if !suffix_handles.is_empty() {
-                handles.extend(suffix_handles);
-                let mut next = current[..m.start()]
-                    .trim_end_matches([' ', '\t', ',', ';', '—', '–'])
-                    .to_owned();
-                if trimmed.ends_with('.')
-                    && !next.ends_with(['.', '!', '?', ')', '`', ']'])
-                    && !next.trim().is_empty()
-                    && !next.trim_end().ends_with('-')
-                {
-                    next.push('.');
-                }
-                current = next;
+        type Extract = fn(&str) -> Vec<String>;
+        let forms: [(&OptRegex, Extract); 2] = [
+            (&TRAILING_PAREN_AUTHOR, extract_handles),
+            (&TRAILING_AUTHOR_LINK, extract_explicit_author_links),
+        ];
+        for (re, extract) in forms {
+            let Some(m) = re.as_ref().and_then(|re| re.find(&current)) else {
+                continue;
+            };
+            if is_inside_inline_code(&current, m.start()) {
                 continue;
             }
+            let suffix_handles = extract(m.as_str());
+            if suffix_handles.is_empty() {
+                continue;
+            }
+            handles.extend(suffix_handles);
+            let mut next = current[..m.start()]
+                .trim_end_matches([' ', '\t', ',', ';', '—', '–'])
+                .to_owned();
+            if trimmed.ends_with('.')
+                && !next.ends_with(['.', '!', '?', ')', '`', ']'])
+                && !next.trim().is_empty()
+                && !next.trim_end().ends_with('-')
+            {
+                next.push('.');
+            }
+            current = next;
+            continue 'credits;
         }
 
         break;
@@ -1114,25 +1063,14 @@ fn strip_inline_credit_suffix(line: &str) -> (String, Vec<String>) {
 
 fn extract_handles(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut seen = HashSet::new();
     let code = inline_code_spans(text);
-    let mut push = |handle: &str| {
-        let clean = normalize_handle(handle);
-        if clean.is_empty() {
-            return;
-        }
-        let key = clean.to_ascii_lowercase();
-        if seen.insert(key) {
-            out.push(clean);
-        }
-    };
 
     if let Some(re) = GITHUB_PROFILE_LINK.as_ref() {
         for caps in re.captures_iter(text) {
             if let Some(full) = caps.get(0)
                 && !in_spans(&code, full.start())
             {
-                push(&format!("{}{}", &caps[1], &caps[2]));
+                out.push(normalize_handle(&format!("{}{}", &caps[1], &caps[2])));
             }
         }
     }
@@ -1142,7 +1080,7 @@ fn extract_handles(text: &str) -> Vec<String> {
                 && has_valid_handle_boundary(text, full.end())
                 && !in_spans(&code, m.start())
             {
-                push(m.as_str());
+                out.push(normalize_handle(m.as_str()));
             }
         }
     }
@@ -1152,27 +1090,25 @@ fn extract_handles(text: &str) -> Vec<String> {
 fn finalize_markdown(raw_lines: &[String], title: &str, version: Option<&str>) -> String {
     let mut lines = raw_lines.to_vec();
 
-    // 1. Strip redundant leading heading duplicating release title or version.
     strip_redundant_leading_heading(&mut lines, title, version);
 
-    // 2. Drop pasted release-list dumps (2+ "<name> [status] <tag> <ISO-8601 UTC>" rows),
-    //    both tab-separated multi-line runs and space-flattened single paragraphs.
+    // Drop pasted release-list dumps (2+ "<name> [status] <tag> <ISO-8601 UTC>" rows),
+    // both tab-separated multi-line runs and space-flattened single paragraphs.
     lines = strip_release_list_dumps(lines);
 
-    // 3. Deduplicate consecutive identical non-empty lines outside code fences.
+    // Deduplicate consecutive identical non-empty lines outside code fences.
     lines = dedup_consecutive_lines(lines);
 
-    // 4. Prune headings that have no content underneath them.
     lines = prune_empty_headings(lines);
 
-    // 5. Normalise heading levels so the highest-rank heading becomes H2 (##).
+    // Normalise heading levels so the highest-rank heading becomes H2 (##).
     lines = normalize_heading_levels(lines);
 
-    // 6. Normalise blank lines and trim leading/trailing dividers.
+    // Normalise blank lines and trim leading/trailing dividers.
     let result = normalize_spacing(lines);
 
-    // 7. If only a lone title/version/generic label line remains (e.g. heading-only upstream note
-    //    or unhydrated count stub), treat the tidy body as empty so the reader shows a clean notice.
+    // If only a lone title/version/generic label line remains (e.g. heading-only upstream note
+    // or unhydrated count stub), treat the tidy body as empty so the reader shows a clean notice.
     if is_stub_only_body(&result, title, version) {
         return String::new();
     }
@@ -1242,9 +1178,6 @@ fn is_valid_release_row_prefix(raw: &str) -> bool {
     }
 
     let mut tokens: Vec<&str> = trimmed.split_whitespace().collect();
-    if tokens.len() < 2 {
-        return false;
-    }
     let tag = tokens.pop().unwrap_or_default();
     if !is_plausible_release_tag(tag) {
         return false;
@@ -1262,9 +1195,6 @@ fn is_valid_release_row_prefix(raw: &str) -> bool {
 /// `<name> [Latest|Pre-release|Draft] <tag> <ISO-8601 UTC timestamp>` rows.
 fn count_release_list_rows(text: &str) -> Option<usize> {
     let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
     let re = ISO_UTC_TS.as_ref()?;
     let matches: Vec<_> = re.find_iter(trimmed).collect();
     if matches.is_empty() || matches.last()?.end() != trimmed.len() {
@@ -1281,25 +1211,7 @@ fn count_release_list_rows(text: &str) -> Option<usize> {
 }
 
 fn is_release_list_block(block: &[String]) -> bool {
-    if block.is_empty() {
-        return false;
-    }
-    // Multi-line run where every line is 1+ release-list rows (2+ rows total).
-    let mut line_total = 0usize;
-    let mut all_lines_match = true;
-    for line in block {
-        match count_release_list_rows(line) {
-            Some(count) => line_total += count,
-            None => {
-                all_lines_match = false;
-                break;
-            }
-        }
-    }
-    if all_lines_match && line_total >= 2 {
-        return true;
-    }
-    // Single paragraph (possibly soft-wrapped) flattened to space-separated rows (2+ rows).
+    // Joined, a run of lines and a soft-wrapped paragraph read the same (2+ rows).
     let joined = block.iter().map(|l| l.trim()).collect::<Vec<_>>().join(" ");
     count_release_list_rows(&joined).is_some_and(|count| count >= 2)
 }
@@ -1310,9 +1222,6 @@ fn strip_release_list_dumps(lines: Vec<String>) -> Vec<String> {
     let mut fence = FenceState::default();
 
     let flush = |block: &mut Vec<String>, out: &mut Vec<String>| {
-        if block.is_empty() {
-            return;
-        }
         if !is_release_list_block(block) {
             out.append(block);
         } else {
@@ -1371,18 +1280,11 @@ fn matches_title_or_version(label: &str, title: &str, version: Option<&str>) -> 
 }
 
 fn is_stub_only_body(body: &str, title: &str, version: Option<&str>) -> bool {
-    let non_empty: Vec<&str> = body
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .collect();
-    if non_empty.is_empty() {
-        return true;
-    }
-    non_empty.iter().all(|line| {
+    let mut lines = body.lines().map(str::trim).filter(|line| !line.is_empty());
+    lines.all(|line| {
         let text = parse_atx_heading(line)
             .map(|(_, heading)| heading)
-            .unwrap_or_else(|| (*line).to_owned());
+            .unwrap_or_else(|| line.to_owned());
         is_generic_section_heading(&text) || matches_title_or_version(&text, title, version)
     })
 }
@@ -1603,12 +1505,7 @@ fn normalize_spacing(lines: Vec<String>) -> String {
     {
         out.pop();
     }
-    // Trim leading blank lines and leading horizontal rules.
-    let start = out
-        .iter()
-        .position(|l| !l.trim().is_empty() && !is_match(&HR_LINE, l))
-        .unwrap_or(out.len());
-    out[start..].join("\n")
+    out.join("\n")
 }
 
 fn linkify_handles(line: &str) -> String {
@@ -1711,16 +1608,10 @@ fn build_credits(credit_lines: &[String], inline_handles: &[String]) -> (Option<
     let mut detail_lines: Vec<String> = Vec::new();
 
     let mut register_handle = |handle: &str| {
-        let clean = normalize_handle(handle);
-        if clean.is_empty() {
-            return false;
+        let handle = normalize_handle(handle);
+        if seen_handles.insert(handle.to_ascii_lowercase()) {
+            all_handles.push(handle);
         }
-        let key = clean.to_ascii_lowercase();
-        if seen_handles.insert(key) {
-            all_handles.push(clean);
-            return true;
-        }
-        false
     };
 
     for raw in credit_lines {

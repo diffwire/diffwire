@@ -1,5 +1,5 @@
 //! Expand release-only Atom teasers into complete, versioned update articles.
-use super::{Entry, Files, article_expansion, matches, starts_with_any, web};
+use super::{Entry, Files, article_expansion, matches, optional_regex, starts_with_any, web};
 use crate::{Result, malformed, parse::content};
 use diffwire_core::{ArticleExpansion, Source, https_url};
 use regex::Regex;
@@ -10,13 +10,8 @@ pub fn links(source: &Source, raw: &str, base: &Url) -> Result<Vec<(Url, String)
     let Some(config) = article_expansion(source) else {
         return Ok(Vec::new());
     };
-    let heading = source
-        .product_filter
-        .as_ref()
-        .and_then(|p| p.heading_regex.as_deref())
-        .map(Regex::new)
-        .transpose()
-        .map_err(malformed)?;
+    let filter = source.product_filter.as_ref();
+    let heading = optional_regex(filter.and_then(|filter| filter.heading_regex.as_deref()))?;
     let pattern = Regex::new(&config.link_regex).map_err(malformed)?;
     let mut links = Vec::new();
     for entry in web::feed(source, raw, &Default::default())? {

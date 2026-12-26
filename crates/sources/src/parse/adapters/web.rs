@@ -503,21 +503,27 @@ fn find_in_split<'a>(
     heading: ElementRef<'a>,
     siblings: &[ElementRef<'a>],
 ) -> Option<ElementRef<'a>> {
-    if sel.matches(&heading) {
-        return Some(heading);
-    }
-    if let Some(found) = heading.select(sel).next() {
-        return Some(found);
-    }
-    for &sib in siblings {
-        if sel.matches(&sib) {
-            return Some(sib);
+    std::iter::once(&heading).chain(siblings).find_map(|el| {
+        if sel.matches(el) {
+            Some(*el)
+        } else {
+            el.select(sel).next()
         }
-        if let Some(found) = sib.select(sel).next() {
-            return Some(found);
-        }
+    })
+}
+
+/// What identifies an entry. Changing this makes stored notes appear twice.
+fn entry_id(
+    key: Option<&str>,
+    version: Option<&str>,
+    date: Option<Timestamp>,
+    title: &str,
+) -> String {
+    match (key, version) {
+        (Some(key), _) => key.to_owned(),
+        (None, Some(version)) if !version.is_empty() => digest(format!("version:{version}")),
+        _ => digest(format!("{date:?}:{title}")),
     }
-    None
 }
 
 fn html_heading_split(
@@ -628,16 +634,12 @@ fn html_heading_split(
                 .as_ref()
                 .and_then(|sel| find_in_split(sel, heading, &siblings))
                 .map(text);
-            let id = anchor
-                .or(href)
-                .map(String::from)
-                .or_else(|| {
-                    parsed_version
-                        .as_ref()
-                        .filter(|value| !value.is_empty())
-                        .map(|value| digest(format!("version:{value}")))
-                })
-                .unwrap_or_else(|| digest(format!("{parsed_date:?}:{title}")));
+            let id = entry_id(
+                anchor.or(href),
+                parsed_version.as_deref(),
+                parsed_date,
+                &title,
+            );
             let parsed_tag = tag_sel
                 .as_ref()
                 .and_then(|sel| find_in_split(sel, heading, &siblings))
@@ -690,11 +692,9 @@ pub(super) fn html(
     let download_sel = selector(r#"[data-component-part="accordion-title"][id^="download-"]"#)?;
     let stream_normalize = selector("h3,li > span > span.ml-2")?;
     let mut details_by_product: HashMap<&str, ChangelogDetails> = HashMap::new();
-    if lists_lazy_details(raw) {
-        for (product, payload) in &files.details {
-            let parsed: ChangelogDetails = serde_json::from_str(payload).map_err(malformed)?;
-            details_by_product.insert(product.as_str(), parsed);
-        }
+    for (product, payload) in &files.details {
+        let parsed: ChangelogDetails = serde_json::from_str(payload).map_err(malformed)?;
+        details_by_product.insert(product.as_str(), parsed);
     }
     let doc = parse_page(raw)?;
     let mut result = Vec::new();
@@ -766,16 +766,7 @@ pub(super) fn html(
                 version = Some(mapped.clone());
             }
         }
-        let id = anchor
-            .or(href)
-            .map(String::from)
-            .or_else(|| {
-                version
-                    .as_ref()
-                    .filter(|value| !value.is_empty())
-                    .map(|value| digest(format!("version:{value}")))
-            })
-            .unwrap_or_else(|| digest(format!("{date:?}:{title}")));
+        let id = entry_id(anchor.or(href), version.as_deref(), date, &title);
         let lazy_sel = (!details_by_product.is_empty()).then_some(&lazy_sel);
         let rewrites = if stream.is_some() {
             Rewrites::find(content, &stream_normalize, None, lazy_sel)

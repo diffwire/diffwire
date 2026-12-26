@@ -50,7 +50,6 @@ pub enum Event {
     Checked {
         source_id: String,
         status: Status,
-        count: usize,
         new_count: usize,
         error: Option<String>,
     },
@@ -59,8 +58,6 @@ pub enum Event {
         error: String,
     },
     Completed {
-        at: Timestamp,
-        failed_count: usize,
         error: Option<String>,
     },
 }
@@ -136,6 +133,7 @@ const MAX_GROUPS: usize = 4;
 const MAX_DIRECTORY_FILES: usize = 50;
 /// Products one page may ask to load details for. Real pages have a handful.
 const MAX_DETAIL_PRODUCTS: usize = 16;
+const ARTICLE_SKIPPED: &str = "article skipped: download budget exceeded";
 /// Bump when adapter parsing changes so cached ETag/Last-Modified validators
 /// do not short-circuit a one-time re-fetch of updated release bodies.
 const PARSER_REVISION: u32 = 11;
@@ -264,7 +262,7 @@ impl RefreshService {
     }
 
     async fn refresh(&self, scope: Scope, force: bool, at: Timestamp) -> Result<()> {
-        let mut progress = Progress::new(self.emit.as_ref(), at);
+        let mut progress = Progress::new(self.emit.as_ref());
         let result = self.execute(scope, force, at, &mut progress).await;
         progress.error = result
             .as_ref()
@@ -420,7 +418,7 @@ impl RefreshService {
         while let Some((url, mut bodies)) = requests.next().await {
             for (_, body) in &mut bodies {
                 if let Ok(text) = body
-                    && let Err(failure) = reserve_article(text.len(), &mut remaining)
+                    && let Err(failure) = reserve(text.len(), &mut remaining, ARTICLE_SKIPPED)
                 {
                     *body = Err(failure);
                 }
@@ -526,9 +524,7 @@ impl RefreshService {
         tokio::pin!(requests);
         let mut remaining = crate::client::MAX_RESPONSE_BYTES;
         while let Some((file, body)) = requests.try_next().await? {
-            remaining = remaining
-                .checked_sub(body.len())
-                .ok_or_else(|| malformed("directory exceeds 8 MiB"))?;
+            reserve(body.len(), &mut remaining, "directory exceeds 8 MiB")?;
             files.changed.push((file, body));
         }
         Ok(files)
@@ -546,9 +542,6 @@ impl RefreshService {
         let raw = page.body.clone();
         let parser = self.parser.batch(Lane::Refresh);
         let products = parser.run(FindLazyDetails { raw, entries }).await?;
-        if products.is_empty() {
-            return Ok(Files::default());
-        }
         if products.len() > MAX_DETAIL_PRODUCTS {
             return Err(malformed("page asks for too many changelog details"));
         }
@@ -562,7 +555,6 @@ impl RefreshService {
                     }
                     let url =
                         parse::link(&base_url, &format!("/api/changelog-details/{product}.json"))
-                            .filter(|resolved| resolved.host_str() == base_url.host_str())
                             .ok_or_else(|| malformed("invalid changelog details URL"))?;
                     let response = self
                         .client
@@ -577,19 +569,17 @@ impl RefreshService {
         let mut files = Files::default();
         let mut remaining = crate::client::MAX_RESPONSE_BYTES;
         while let Some((product, body)) = requests.try_next().await? {
-            remaining = remaining
-                .checked_sub(body.len())
-                .ok_or_else(|| malformed("changelog details exceed 8 MiB"))?;
+            reserve(body.len(), &mut remaining, "changelog details exceed 8 MiB")?;
             files.details.insert(product, body);
         }
         Ok(files)
     }
 }
 
-fn reserve_article(bytes: usize, remaining: &mut usize) -> crate::Result<()> {
+fn reserve(bytes: usize, remaining: &mut usize, exceeded: &str) -> crate::Result<()> {
     *remaining = remaining
         .checked_sub(bytes)
-        .ok_or_else(|| malformed("article skipped: download budget exceeded"))?;
+        .ok_or_else(|| malformed(exceeded))?;
     Ok(())
 }
 

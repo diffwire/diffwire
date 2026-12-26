@@ -5,7 +5,9 @@ use crate::{
     parse::{Files, InspectFeed, InspectPage, ListDirectory, ParseReleases},
     worker::Batch,
 };
-use diffwire_core::{Adapter, Catalog, DiscoverResult, PreviewEntry, Source, https_url};
+use diffwire_core::{
+    Adapter, Catalog, DiscoverResult, PreviewEntry, Source, https_url, valid_repo,
+};
 use jiff::Timestamp;
 use url::Url;
 
@@ -45,12 +47,9 @@ fn normalize_input(raw: &str) -> Result<Url, String> {
 }
 
 fn canonical_url_key(url: &Url) -> String {
-    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
-    let host = host.strip_prefix("www.").unwrap_or(&host);
-    let port = match url.port() {
-        Some(443) | None => String::new(),
-        Some(p) => format!(":{p}"),
-    };
+    let host = url.host_str().unwrap_or_default();
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();
     let path = url.path().trim_end_matches('/');
     let query = url
         .query()
@@ -60,15 +59,8 @@ fn canonical_url_key(url: &Url) -> String {
     format!("{host}{port}{path}{query}")
 }
 
-fn valid_github_segment(segment: &str) -> bool {
-    !matches!(segment, "" | "." | "..")
-        && segment
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
-}
-
 fn parse_github_repo(url: &Url) -> Option<(String, String)> {
-    let host = url.host_str()?.to_ascii_lowercase();
+    let host = url.host_str()?;
     if host != "github.com" && host != "www.github.com" {
         return None;
     }
@@ -79,8 +71,7 @@ fn parse_github_repo(url: &Url) -> Option<(String, String)> {
     let owner = segments[0];
     let repo = segments[1].strip_suffix(".git").unwrap_or(segments[1]);
     if RESERVED_GITHUB_OWNERS.contains(&owner.to_ascii_lowercase().as_str())
-        || !valid_github_segment(owner)
-        || !valid_github_segment(repo)
+        || !valid_repo(&format!("{owner}/{repo}"))
     {
         return None;
     }
@@ -224,50 +215,42 @@ async fn preview_source(
             version: rel.version,
             published_at: rel.published_at,
             published_at_estimated: rel.published_at_estimated,
-            published_time_known: rel.published_time_known,
         })
         .collect())
 }
 
 fn find_existing_source<'a>(existing: &'a [Source], candidate: &Source) -> Option<&'a Source> {
-    fn normalize_filter(
-        filter: &Option<diffwire_core::ProductFilter>,
-    ) -> Option<&diffwire_core::ProductFilter> {
-        filter
-            .as_ref()
-            .filter(|value| **value != diffwire_core::ProductFilter::default())
-    }
-    let candidate_url = candidate.fetch_url().ok().map(|u| canonical_url_key(&u));
-    for source in existing {
-        if source.same_endpoint(candidate) {
-            return Some(source);
-        }
-        if source.adapter == candidate.adapter
-            && source.selectors == candidate.selectors
-            && normalize_filter(&source.product_filter)
-                == normalize_filter(&candidate.product_filter)
-        {
-            if let (Some(a), Some(b)) = (&source.repo, &candidate.repo)
-                && a.eq_ignore_ascii_case(b)
-            {
-                return Some(source);
-            }
-            if let Some(target_key) = &candidate_url
-                && let Ok(existing_url) = source.fetch_url()
-                && canonical_url_key(&existing_url) == *target_key
-            {
-                return Some(source);
-            }
-        }
-    }
-    None
+    let key = |source: &Source| source.fetch_url().ok().map(|url| canonical_url_key(&url));
+    let candidate_key = key(candidate);
+    existing.iter().find(|source| {
+        let same_repo = matches!((&source.repo, &candidate.repo), (Some(a), Some(b)) if a.eq_ignore_ascii_case(b));
+        source.same_parsing(candidate)
+            && (same_repo || (candidate_key.is_some() && key(source) == candidate_key))
+    })
 }
 
-fn already_following(source: &Source) -> DiscoverResult {
-    DiscoverResult::AlreadyFollowing {
-        source_id: source.id.clone(),
-        name: source.name.clone(),
+/// Offer a source with a preview of its notes, unless the user already follows it.
+async fn offer(
+    client: &Client,
+    parser: &Batch<'_>,
+    existing: &[Source],
+    source: &Source,
+    from_library: bool,
+    preloaded: Option<&Page>,
+    now: Timestamp,
+) -> std::result::Result<DiscoverResult, Failure> {
+    if let Some(followed) = find_existing_source(existing, source) {
+        return Ok(DiscoverResult::AlreadyFollowing {
+            source_id: followed.id.clone(),
+            name: followed.name.clone(),
+        });
     }
+    let entries = preview_source(client, parser, source, preloaded, now).await?;
+    Ok(DiscoverResult::Found {
+        source: Box::new(source.clone()),
+        library_id: from_library.then(|| source.id.clone()),
+        entries,
+    })
 }
 
 pub(crate) async fn discover_with_client(
@@ -282,28 +265,11 @@ pub(crate) async fn discover_with_client(
     // Fragments identify positions within a page, never distinct feed requests.
     url.set_fragment(None);
 
-    // Reject local/private hosts before doing any matching or fetching.
-    #[cfg(test)]
-    let allow_loopback = client.loopback && url.host_str() == Some("127.0.0.1");
-    #[cfg(not(test))]
-    let allow_loopback = false;
-    if !allow_loopback {
-        crate::net::check_public_host(&url).map_err(str::to_owned)?;
-    }
-
     // 1. Direct match against bundled source library (Official).
     if let Some(entry) = match_library(library, &url) {
-        if let Some(dup) = find_existing_source(existing, entry) {
-            return Ok(already_following(dup));
-        }
-        let entries = preview_source(client, parser, entry, None, now)
+        return offer(client, parser, existing, entry, true, None, now)
             .await
-            .map_err(|err| err.message)?;
-        return Ok(DiscoverResult::Found {
-            source: Box::new(entry.clone()),
-            library_id: Some(entry.id.clone()),
-            entries,
-        });
+            .map_err(|err| err.message);
     }
 
     // 2. GitHub repository URL -> github_releases (Custom).
@@ -329,15 +295,8 @@ pub(crate) async fn discover_with_client(
             product_filter: None,
             refresh_minutes: None,
         };
-        if let Some(dup) = find_existing_source(existing, &source) {
-            return Ok(already_following(dup));
-        }
-        return match preview_source(client, parser, &source, None, now).await {
-            Ok(entries) => Ok(DiscoverResult::Found {
-                source: Box::new(source),
-                library_id: None,
-                entries,
-            }),
+        return match offer(client, parser, existing, &source, false, None, now).await {
+            Ok(found) => Ok(found),
             Err(err) if err.status == Status::ParserYieldedEmpty => Ok(DiscoverResult::NoFeed {
                 url: source.official_web_url,
                 message: "No GitHub releases found for this repository.".into(),
@@ -357,36 +316,21 @@ pub(crate) async fn discover_with_client(
     if canonical_url_key(&page.url) != canonical_url_key(&url)
         && let Some(entry) = match_library(library, &page.url)
     {
-        if let Some(dup) = find_existing_source(existing, entry) {
-            return Ok(already_following(dup));
-        }
         let preloaded = entry
             .fetch_url()
             .ok()
             .filter(|fetch| canonical_url_key(fetch) == canonical_url_key(&page.url))
             .map(|_| &page);
-        let entries = preview_source(client, parser, entry, preloaded, now)
+        return offer(client, parser, existing, entry, true, preloaded, now)
             .await
-            .map_err(|err| err.message)?;
-        return Ok(DiscoverResult::Found {
-            source: Box::new(entry.clone()),
-            library_id: Some(entry.id.clone()),
-            entries,
-        });
+            .map_err(|err| err.message);
     }
 
     // 4. Direct RSS / Atom / JSON Feed response.
-    if let Some(source) = build_rss_source(parser, &page, &page.url, None, now).await? {
-        if let Some(dup) = find_existing_source(existing, &source) {
-            return Ok(already_following(dup));
-        }
-        if let Ok(entries) = preview_source(client, parser, &source, Some(&page), now).await {
-            return Ok(DiscoverResult::Found {
-                source: Box::new(source),
-                library_id: None,
-                entries,
-            });
-        }
+    if let Some(source) = build_rss_source(parser, &page, &page.url, None, now).await?
+        && let Ok(found) = offer(client, parser, existing, &source, false, Some(&page), now).await
+    {
+        return Ok(found);
     }
 
     // 5. HTML page with <link rel="alternate"> RSS/Atom feed.
@@ -397,36 +341,27 @@ pub(crate) async fn discover_with_client(
     let offered = parser.run(inspect).await.map_err(|err| err.message)?;
     for feed_url in offered.feeds {
         if let Some(entry) = match_library(library, &feed_url) {
-            if let Some(dup) = find_existing_source(existing, entry) {
-                return Ok(already_following(dup));
-            }
-            let entries = preview_source(client, parser, entry, None, now)
+            return offer(client, parser, existing, entry, true, None, now)
                 .await
-                .map_err(|err| err.message)?;
-            return Ok(DiscoverResult::Found {
-                source: Box::new(entry.clone()),
-                library_id: Some(entry.id.clone()),
-                entries,
-            });
+                .map_err(|err| err.message);
         }
         let Ok(Some(feed_page)) = client.get(&feed_url, None, now).await else {
             continue;
         };
         if let Some(source) =
             build_rss_source(parser, &feed_page, &page.url, offered.title.as_deref(), now).await?
+            && let Ok(found) = offer(
+                client,
+                parser,
+                existing,
+                &source,
+                false,
+                Some(&feed_page),
+                now,
+            )
+            .await
         {
-            if let Some(dup) = find_existing_source(existing, &source) {
-                return Ok(already_following(dup));
-            }
-            if let Ok(entries) =
-                preview_source(client, parser, &source, Some(&feed_page), now).await
-            {
-                return Ok(DiscoverResult::Found {
-                    source: Box::new(source),
-                    library_id: None,
-                    entries,
-                });
-            }
+            return Ok(found);
         }
     }
 

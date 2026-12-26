@@ -360,7 +360,7 @@ async fn cancellation_releases_single_flight() {
     pending.abort();
     assert!(pending.await.unwrap_err().is_cancelled());
     assert!(
-        matches!(lock(&events).as_slice(),[.., Event::Failed{source_id,..},Event::Completed{failed_count:1,error:Some(_),..}] if source_id=="first")
+        matches!(lock(&events).as_slice(),[.., Event::Failed{source_id,..},Event::Completed{error:Some(_)}] if source_id=="first")
     );
     drop(guard);
     mount(&server, ok()).await;
@@ -796,11 +796,7 @@ async fn storage_failure_rolls_back_only_its_source_and_finishes_run() {
     let events = lock(&events);
     assert!(matches!(
         events.last(),
-        Some(Event::Completed {
-            failed_count: 1,
-            error: Some(_),
-            ..
-        })
+        Some(Event::Completed { error: Some(_) })
     ));
     let checked: Vec<_> = events
         .iter()
@@ -1031,9 +1027,9 @@ async fn second_subscription_fetches_older_articles_and_keeps_failed_teasers() {
 #[test]
 fn article_budget_rejects_only_overflow_and_explains_the_skip() {
     let mut remaining = 4;
-    let failure = reserve_article(5, &mut remaining).unwrap_err();
+    let failure = reserve(5, &mut remaining, ARTICLE_SKIPPED).unwrap_err();
     assert!(failure.message.contains("budget exceeded"));
-    reserve_article(4, &mut remaining).unwrap();
+    reserve(4, &mut remaining, ARTICLE_SKIPPED).unwrap();
     assert_eq!(remaining, 0);
 }
 
@@ -1131,7 +1127,6 @@ async fn article_worker_failure_still_persists_every_check_and_ignores_stale_con
         cache: HttpCache {
             etag: None,
             last_modified: None,
-            last_fetched: None,
         },
     };
     let mut group = group;

@@ -23,9 +23,6 @@ jobs:
     runs-on: windows-latest
     # Up to 19 minutes without a cache; fail fast instead of hanging for GitHub's 6-hour default.
     timeout-minutes: 30
-    env:
-      # Nobody debugs these builds, and without debug info they are smaller to build and cache.
-      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       # The stable branch has no version tags: pinned to its head, toolchain named explicitly.

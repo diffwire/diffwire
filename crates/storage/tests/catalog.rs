@@ -41,7 +41,7 @@ fn category_order_cycles_and_delete() {
         db.save_category(&category("root", Some("missing"), 0))
             .is_err()
     );
-    assert!(db.delete_category("root").unwrap());
+    db.delete_category("root").unwrap();
     let catalog = db.catalog().unwrap();
     assert_eq!(catalog.categories[0], category("first", None, -1));
     assert_eq!(catalog.sources[0], source("a", &["leaf"]));
@@ -127,7 +127,6 @@ fn url_cache_and_check_history() {
     let cache = HttpCache {
         etag: Some("abc".into()),
         last_modified: None,
-        last_fetched: Some(at(1)),
     };
     db.save_http_cache("https://MIRROR.example/feed", &cache)
         .unwrap();
@@ -140,8 +139,7 @@ fn url_cache_and_check_history() {
             "http://mirror.example/feed",
             &HttpCache {
                 etag: None,
-                last_modified: None,
-                last_fetched: None
+                last_modified: None
             }
         )
         .is_err()
@@ -292,11 +290,6 @@ fn old_database(path: &std::path::Path, version: usize, catalog: &Catalog) -> ru
             rusqlite::params![cat.id, cat.label, cat.parent, cat.sort_order, cat.followed],
         )
         .unwrap();
-        conn.execute(
-            "INSERT INTO seeded_defaults(kind,id,seeded_at) VALUES('category',?,'1970-01-01T00:00:00Z')",
-            [&cat.id],
-        )
-        .unwrap();
     }
     for src in &catalog.sources {
         // Databases from before paging stored the bare endpoint.
@@ -320,11 +313,6 @@ fn old_database(path: &std::path::Path, version: usize, catalog: &Catalog) -> ru
                 src.adapter.as_str(),
                 config.to_string(),
             ],
-        )
-        .unwrap();
-        conn.execute(
-            "INSERT INTO seeded_defaults(kind,id,seeded_at) VALUES('source',?,'1970-01-01T00:00:00Z')",
-            [&src.id],
         )
         .unwrap();
         for (idx, tag) in src.categories.iter().enumerate() {
@@ -414,7 +402,7 @@ fn migration_005_upgrades_unmodified_database_to_tidy_categories() {
     assert!(db.onboarding_complete().unwrap());
 
     // Deleting ai-assistants afterwards is respected across restarts.
-    assert!(db.delete_category("ai-assistants").unwrap());
+    db.delete_category("ai-assistants").unwrap();
     drop(db);
     let reopened = Database::open(&path, at(20)).unwrap();
     assert!(
@@ -1295,7 +1283,7 @@ fn restoring_an_unchanged_backup_keeps_library_entries_upgradable() {
     db.apply_catalog(&backup, ImportMode::Merge).unwrap();
     // Losing a category or renaming a source is undone by restoring the backup.
     let lost = backup.sources[1].categories[0].clone();
-    assert!(db.delete_category(&lost).unwrap());
+    db.delete_category(&lost).unwrap();
     let mut renamed = db.catalog().unwrap().sources.remove(0);
     renamed.name = "Mine".into();
     db.save_source(&renamed).unwrap();

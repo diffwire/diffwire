@@ -13,10 +13,9 @@ pub use daily::{Wording, daily_notes, day_id, gains_bullet};
 pub use limits::*;
 pub use model::*;
 pub use title::{canonical_version, tidy_title};
-pub use url::{GITHUB_API_HOST, GITHUB_PAGE_SIZE, https_url};
+pub use url::{GITHUB_API_HOST, GITHUB_PAGE_SIZE, https_url, valid_repo};
 
-#[derive(Debug, thiserror::Error, serde::Serialize)]
-#[serde(tag = "kind", content = "detail")]
+#[derive(Debug, thiserror::Error)]
 pub enum AppError {
     #[error("expected an absolute HTTPS URL without credentials")]
     UnsafeUrl,

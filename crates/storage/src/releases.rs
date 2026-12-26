@@ -351,8 +351,8 @@ pub(crate) fn ingest_releases(
         .count())
 }
 
-// Only fixed SQL fragments are composed. Separate statement shapes let SQLite
-// use partial unread indexes and avoid a recursive traversal for global feeds.
+// Only fixed SQL fragments are composed. Leaving out unused clauses lets SQLite use a
+// partial unread index and skip the recursion of category_memberships.
 fn predicate(filter: &FeedFilter, show_prereleases: bool) -> (String, Vec<String>) {
     let mut clauses = Vec::new();
     let mut values = Vec::new();
@@ -398,17 +398,15 @@ fn ceiling(bound: &FeedBound) -> Result<i64> {
 fn bounded_unread_predicate(
     bound: &FeedBound,
     show_prereleases: bool,
-) -> Result<Option<(String, Vec<String>)>> {
-    if ceiling(bound)? <= 0 {
-        return Ok(None);
-    }
+) -> Result<(String, Vec<String>)> {
+    ceiling(bound)?;
     let (mut where_clause, mut values) = predicate(&bound.filter, show_prereleases);
     if !bound.filter.unread_only {
         where_clause.push_str(" AND read_at IS NULL");
     }
     where_clause.push_str(" AND release_key <= CAST(? AS INTEGER)");
     values.push(bound.ceiling.clone());
-    Ok(Some((where_clause, values)))
+    Ok((where_clause, values))
 }
 
 /// A row keeps its id when its release is renamed, so another release can own the usual one.
@@ -672,12 +670,11 @@ const OFFICIAL_RELEASE: &str =
     "(official AND (SELECT official FROM sources WHERE id=releases.source_id))";
 
 const STORED_RELEASE_COLUMNS: &str = "id,source_id,external_id,version,channel,title,published_at,
-     fetched_at,url,body_markdown,body_plain,content_hash,read_at,first_seen_at,
+     fetched_at,url,body_markdown,body_plain,content_hash,
      published_at_estimated,published_time_known,github_body_at_limit";
 
 fn stored_release(row: &rusqlite::Row<'_>) -> Result<StoredRelease> {
     Ok(StoredRelease {
-        first_seen_at: read_stamp(row, 13)?,
         id: row.get(0)?,
         release: Release {
             source_id: row.get(1)?,
@@ -686,16 +683,15 @@ fn stored_release(row: &rusqlite::Row<'_>) -> Result<StoredRelease> {
             channel: row.get::<_, String>(4)?.parse()?,
             title: row.get(5)?,
             published_at: read_stamp(row, 6)?,
-            published_at_estimated: row.get(14)?,
-            published_time_known: row.get(15)?,
+            published_at_estimated: row.get(12)?,
+            published_time_known: row.get(13)?,
             fetched_at: read_stamp(row, 7)?,
             url: row.get(8)?,
             body_markdown: row.get(9)?,
             body_plain: row.get(10)?,
             content_hash: row.get(11)?,
-            github_body_at_limit: row.get(16)?,
+            github_body_at_limit: row.get(14)?,
         },
-        read_at: optional_stamp(row, 12)?,
     })
 }
 
@@ -780,7 +776,7 @@ impl Database {
                 cursor.id.clone(),
             ]);
         }
-        let limit = usize::from(limit.clamp(1, 100));
+        let limit = usize::from(limit);
         values.push((limit + 1).to_string());
         let mut stmt = self.0.prepare_cached(&format!(
             "SELECT id,source_id,{external_id},{version},channel,{title},published_at,published_at_estimated,
@@ -903,10 +899,7 @@ impl Database {
 
     pub fn count_unread(&self, bound: &FeedBound) -> Result<u32> {
         let show_prereleases = self.show_prereleases()?;
-        let Some((where_clause, values)) = bounded_unread_predicate(bound, show_prereleases)?
-        else {
-            return Ok(0);
-        };
+        let (where_clause, values) = bounded_unread_predicate(bound, show_prereleases)?;
         let sql = format!("SELECT COUNT(*) FROM releases WHERE {where_clause}");
         Ok(self
             .0
@@ -916,10 +909,7 @@ impl Database {
 
     pub fn mark_all_read(&mut self, bound: &FeedBound, at: Timestamp) -> Result<usize> {
         let show_prereleases = self.show_prereleases()?;
-        let Some((where_clause, values)) = bounded_unread_predicate(bound, show_prereleases)?
-        else {
-            return Ok(0);
-        };
+        let (where_clause, values) = bounded_unread_predicate(bound, show_prereleases)?;
         let sql = format!("UPDATE releases SET read_at=? WHERE {where_clause}");
         let args = std::iter::once(stamp(at)).chain(values);
         Ok(self
@@ -1190,7 +1180,6 @@ mod tests {
     fn date_only_legacy_baselines_hide_older_entries() {
         let baseline = Baseline {
             newest: Some(Timestamp::from_second(100).unwrap()),
-            ids: Default::default(),
             ..Default::default()
         };
         assert!(baseline.covers(&release("old", 50)));

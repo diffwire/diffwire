@@ -168,14 +168,14 @@ it("announces manual refresh counts and stays quiet for background polls", () =>
   // Manual refresh of a GitHub source that was just checked.
   library.manualRefresh = true;
   library.update({ phase: "started", source_ids: [] });
-  library.update({ phase: "recently_checked", source_id: "a" });
+  library.update({ phase: "recently_checked" });
   library.update({ phase: "completed", error: null });
   expect(library.notice).toBe("Checked less than 5 minutes ago");
 
   // Other sources were checked, so the result is about those.
   library.manualRefresh = true;
   library.update({ phase: "started", source_ids: ["b"] });
-  library.update({ phase: "recently_checked", source_id: "a" });
+  library.update({ phase: "recently_checked" });
   library.update({
     phase: "checked",
     source_id: "b",

@@ -64,9 +64,7 @@ async fn a_fault_fails_only_its_own_job_and_leaves_no_process() {
         (Fault::MalformedReply, "no usable result"),
         (Fault::OversizedReply, "no usable result"),
     ] {
-        let start = Instant::now();
         let failure = run(fault).await.unwrap_err();
-        println!("{fault:?} took {:?}", start.elapsed());
         assert!(failure.message.contains(message), "{fault:?}: {failure:?}");
         assert_ended(worker).await;
         assert_eq!(run(Fault::None).await.unwrap(), "fine");

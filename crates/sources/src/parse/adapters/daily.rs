@@ -4,7 +4,7 @@
 
 use super::{Entry, web};
 use crate::{Result, digest, parse::content};
-use diffwire_core::{Adapter, Release, Source, Wording};
+use diffwire_core::{Adapter, Release, Source, Wording, shorten};
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use url::Url;
@@ -80,13 +80,6 @@ impl Post for Release {
     }
 }
 
-fn shortened(text: &str) -> String {
-    if text.len() <= SHORTENED_BYTES {
-        return text.to_owned();
-    }
-    format!("{}…", &text[..text.floor_char_boundary(SHORTENED_BYTES)])
-}
-
 /// The identity of a feed's item in the record. Many items can link to one heading, so their
 /// address does not tell them apart.
 fn item_id(entry: &Entry) -> String {
@@ -102,20 +95,17 @@ fn item_size(entry: &Entry) -> usize {
 fn shorten_entry(entry: &mut Entry) {
     if day(entry).is_some() && item_size(entry) > MAX_DAY_BYTES {
         let (_, plain) = content::words_only(&entry.body);
-        let text = shortened(&plain).replace('&', "&amp;").replace('<', "&lt;");
+        let text = shorten(plain, SHORTENED_BYTES)
+            .replace('&', "&amp;")
+            .replace('<', "&lt;");
         entry.body = format!("<p>{text}</p>");
     }
 }
 
 /// The same for a post on a page.
 fn shorten_release(post: &mut Release) {
-    if post.external_id.len() > content::MAX_URL_BYTES {
-        post.external_id = digest(&post.external_id);
-    }
     if post.size() > MAX_DAY_BYTES {
-        post.title = shortened(&post.title);
-        post.version = None;
-        post.body_plain = shortened(&post.body_plain);
+        post.body_plain = shorten(std::mem::take(&mut post.body_plain), SHORTENED_BYTES);
         post.body_markdown = content::literal_markdown(&post.body_plain);
     }
 }
@@ -137,7 +127,7 @@ fn day(entry: &Entry) -> Option<(&str, jiff::Timestamp)> {
 }
 
 fn day_id(page: &str, date: jiff::Timestamp) -> String {
-    format!("{page}#{}", date.strftime("%Y-%m-%d"))
+    format!("{page}#{}", diffwire_core::day_id(date))
 }
 
 /// The bullets share a page and title. Use the day as their identity even when only one

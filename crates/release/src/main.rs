@@ -122,10 +122,6 @@ impl Release<'_> {
         {
             return Err(format!("Expected owner/repo, got: {}", self.repo));
         }
-        let signature = self.signature.trim();
-        if signature.is_empty() {
-            return Err("The installer signature is empty.".into());
-        }
         let notes = match self.notes.trim() {
             "" => format!("Diffwire {}", self.version),
             notes => notes.to_owned(),
@@ -140,7 +136,7 @@ impl Release<'_> {
             "pub_date": published.to_string(),
             "platforms": {
                 "windows-x86_64": {
-                    "signature": signature,
+                    "signature": self.signature.trim(),
                     "url": format!(
                         "https://github.com/{}/releases/download/{}/{}",
                         self.repo,
@@ -236,7 +232,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_names_and_missing_signatures() {
+    fn rejects_unsafe_names() {
         for broken in [
             Release {
                 asset: "Diffwire 0.2.0.exe",
@@ -252,10 +248,6 @@ mod tests {
             },
             Release {
                 repo: "diffwire/diffwire/extra",
-                ..release()
-            },
-            Release {
-                signature: "\n",
                 ..release()
             },
         ] {

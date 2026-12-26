@@ -317,7 +317,6 @@ export type PreviewEntry_Deserialize = {
 	version?: string | null,
 	published_at: WireTimestamp,
 	published_at_estimated: boolean,
-	published_time_known: boolean,
 };
 
 export type PreviewEntry_Serialize = {
@@ -325,7 +324,6 @@ export type PreviewEntry_Serialize = {
 	version: string | null,
 	published_at: WireTimestamp,
 	published_at_estimated: boolean,
-	published_time_known: boolean,
 };
 
 export type Preview_Deserialize = {
@@ -422,8 +420,6 @@ export type ReleaseDetail_Deserialize = {
 	id: string,
 	release: Release_Deserialize,
 	official: boolean,
-	first_seen_at: WireTimestamp,
-	read_at?: WireTimestamp | null,
 	tidy: TidyNotes_Deserialize,
 };
 
@@ -431,8 +427,6 @@ export type ReleaseDetail_Serialize = {
 	id: string,
 	release: Release_Serialize,
 	official: boolean,
-	first_seen_at: WireTimestamp,
-	read_at: WireTimestamp | null,
 	tidy: TidyNotes_Serialize,
 };
 
@@ -443,7 +437,7 @@ export type ReleaseSummary_Deserialize = {
 	source_id: string,
 	external_id: string,
 	version?: string | null,
-	channel?: ReleaseChannel,
+	channel: ReleaseChannel,
 	title: string,
 	display_title: string,
 	published_at: WireTimestamp,
@@ -480,7 +474,7 @@ export type Release_Deserialize = {
 	source_id: string,
 	external_id: string,
 	version?: string | null,
-	channel?: ReleaseChannel,
+	channel: ReleaseChannel,
 	title: string,
 	published_at: WireTimestamp,
 	published_at_estimated: boolean,
@@ -605,11 +599,11 @@ export type SyncEvent = SyncEvent_Serialize | SyncEvent_Deserialize;
 
 export type SyncEvent_Deserialize = { phase: "started"; source_ids: string[] } | 
 /**  A manual refresh left this source out because it was just checked. */
-{ phase: "recently_checked"; source_id: string } | { phase: "checking"; source_id: string } | { phase: "checked"; source_id: string; status: SourceHealthStatus; new_count: number; error?: string | null } | { phase: "failed"; source_id: string; error: string } | { phase: "completed"; error?: string | null };
+{ phase: "recently_checked" } | { phase: "checking"; source_id: string } | { phase: "checked"; source_id: string; status: SourceHealthStatus; new_count: number; error?: string | null } | { phase: "failed"; source_id: string; error: string } | { phase: "completed"; error?: string | null };
 
 export type SyncEvent_Serialize = { phase: "started"; source_ids: string[] } | 
 /**  A manual refresh left this source out because it was just checked. */
-{ phase: "recently_checked"; source_id: string } | { phase: "checking"; source_id: string } | { phase: "checked"; source_id: string; status: SourceHealthStatus; new_count: number; error: string | null } | { phase: "failed"; source_id: string; error: string } | { phase: "completed"; error: string | null };
+{ phase: "recently_checked" } | { phase: "checking"; source_id: string } | { phase: "checked"; source_id: string; status: SourceHealthStatus; new_count: number; error: string | null } | { phase: "failed"; source_id: string; error: string } | { phase: "completed"; error: string | null };
 
 export type SyncState = SyncState_Serialize | SyncState_Deserialize;
 
@@ -704,7 +698,7 @@ export type TidySection_Deserialize = {
 	count: number,
 	/**  Plural noun for "Show all N <item_noun>" controls (e.g. "fixes"). */
 	item_noun: string,
-	/**  True when the section is collapsed by default (Maintenance). */
+	/**  True when the section is collapsed by default (Full changelog, Maintenance). */
 	collapsed: boolean,
 	/**  True when the section is visually emphasised (Breaking Changes, Security). */
 	emphasized: boolean,
@@ -725,7 +719,7 @@ export type TidySection_Serialize = {
 	count: number,
 	/**  Plural noun for "Show all N <item_noun>" controls (e.g. "fixes"). */
 	item_noun: string,
-	/**  True when the section is collapsed by default (Maintenance). */
+	/**  True when the section is collapsed by default (Full changelog, Maintenance). */
 	collapsed: boolean,
 	/**  True when the section is visually emphasised (Breaking Changes, Security). */
 	emphasized: boolean,

@@ -51,7 +51,7 @@ fn header<'a>(response: &'a Response, key: &str) -> Option<&'a str> {
     response.headers().get(key)?.to_str().ok()
 }
 
-/// A media type without its parameters, to compare ignoring case.
+/// A media type, or a parameter's value, without what follows it.
 pub(crate) fn media_type(value: &str) -> &str {
     value.split(';').next().unwrap_or_default().trim()
 }
@@ -169,7 +169,7 @@ impl Client {
         let _permit = self.requests.acquire().await;
         tokio::time::timeout(self.timeout, async {
             match self.attempts(url, cache, now).await? {
-                Some((response, url)) => read(response, url, now).await.map(Some),
+                Some((response, url)) => read(response, url).await.map(Some),
                 None => Ok(None),
             }
         })
@@ -324,22 +324,14 @@ async fn body(mut response: Response) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-async fn read(response: Response, url: Url, now: Timestamp) -> Result<Page> {
+async fn read(response: Response, url: Url) -> Result<Page> {
     let cache = HttpCache {
         etag: header(&response, "etag").map(String::from),
         last_modified: header(&response, "last-modified").map(String::from),
-        last_fetched: Some(now),
     };
     let charset = header(&response, "content-type")
         .and_then(|value| value.split_once("charset="))
-        .map(|(_, name)| {
-            name.split(';')
-                .next()
-                .unwrap_or(name)
-                .trim()
-                .trim_matches('"')
-                .to_owned()
-        });
+        .map(|(_, name)| media_type(name).trim_matches('"').to_owned());
     let body = decode(body(response).await?, charset.as_deref())?;
     if body.contains("<title>Just a moment")
         && (body.contains("/cdn-cgi/challenge-platform/") || body.contains("window._cf_chl_opt"))

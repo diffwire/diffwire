@@ -13,7 +13,6 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub struct HttpCache {
     pub etag: Option<String>,
     pub last_modified: Option<String>,
-    pub last_fetched: Option<Timestamp>,
 }
 
 pub(super) fn save_meta(db: &rusqlite::Connection, key: &str, value: &str) -> Result<()> {
@@ -29,7 +28,7 @@ impl Database {
     pub fn http_caches(&self) -> Result<HashMap<String, HttpCache>> {
         let mut stmt = self
             .0
-            .prepare_cached("SELECT url,etag,last_modified,last_fetched FROM http_cache")?;
+            .prepare_cached("SELECT url,etag,last_modified FROM http_cache")?;
         let mut rows = stmt.query([])?;
         let mut result = HashMap::new();
         while let Some(row) = rows.next()? {
@@ -38,7 +37,6 @@ impl Database {
                 HttpCache {
                     etag: row.get(1)?,
                     last_modified: row.get(2)?,
-                    last_fetched: optional_stamp(row, 3)?,
                 },
             );
         }
@@ -48,15 +46,14 @@ impl Database {
     pub fn save_http_cache(&mut self, url: &str, cache: &HttpCache) -> Result<()> {
         self.0
             .prepare_cached(
-                "INSERT INTO http_cache(url,etag,last_modified,last_fetched) VALUES(?,?,?,?)
+                "INSERT INTO http_cache(url,etag,last_modified) VALUES(?,?,?)
             ON CONFLICT(url) DO UPDATE SET etag=excluded.etag,
-             last_modified=excluded.last_modified,last_fetched=excluded.last_fetched",
+             last_modified=excluded.last_modified",
             )?
             .execute(params![
                 https_url(url)?.as_str(),
                 cache.etag,
-                cache.last_modified,
-                cache.last_fetched.map(stamp)
+                cache.last_modified
             ])?;
         Ok(())
     }
@@ -116,12 +113,16 @@ impl Database {
         Ok(result)
     }
 
-    fn timestamp(&self, key: &str) -> Result<Option<Timestamp>> {
-        let stored: Option<String> = self
+    fn meta(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
             .0
             .prepare_cached("SELECT value FROM app_meta WHERE key=?")?
             .query_row([key], |row| row.get(0))
-            .optional()?;
+            .optional()?)
+    }
+
+    fn timestamp(&self, key: &str) -> Result<Option<Timestamp>> {
+        let stored = self.meta(key)?;
         Ok(stored.map(|value| value.parse()).transpose()?)
     }
 
@@ -161,12 +162,7 @@ impl Database {
     }
 
     pub fn onboarding_complete(&self) -> Result<bool> {
-        let stored: Option<String> = self
-            .0
-            .prepare_cached("SELECT value FROM app_meta WHERE key='onboarding_complete'")?
-            .query_row([], |row| row.get(0))
-            .optional()?;
-        Ok(stored.as_deref() == Some("true"))
+        Ok(self.meta("onboarding_complete")?.as_deref() == Some("true"))
     }
 }
 
