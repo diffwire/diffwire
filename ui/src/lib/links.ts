@@ -46,9 +46,9 @@ const FILE_EXTENSIONS = new Set([
   "zip",
 ]);
 
-// Letters and dots that can pass for the Latin ones in an address. Other scripts are left out:
+// Letters and dots that can pass for the Latin ones in an address, with the mathematical ones. Other scripts are left out:
 // they don't look alike, and some are written without spaces, as in `Node.jsのリリース`.
-const LETTER = String.raw`\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\u{1d400}-\u{1d7ff}`;
+const LETTER = String.raw`\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}\p{Script=Cherokee}\u{1d400}-\u{1d7ff}\u210a-\u2113\u2115\u2119-\u211d\u2124\u2128\u212c-\u2139`;
 const LABEL = String.raw`[${LETTER}\p{N}](?:[${LETTER}\p{M}\p{N}-]*[${LETTER}\p{M}\p{N}])?`;
 const BARE_DOMAIN_RE = new RegExp(
   String.raw`^(${LABEL}(?:[.․．]${LABEL})+)([:/?#].*)?$`,

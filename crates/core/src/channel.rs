@@ -33,15 +33,14 @@ fn detect_from_title_version(title: &str, version: Option<&str>) -> Option<Relea
             word.strip_prefix(['v', 'V']).unwrap_or(word)
         })
         .collect();
-    let channel = words
-        .iter()
-        .filter(|word| starts_with_version(word))
-        .find_map(|word| detect_from_version(word))?;
+    let (versions, others): (Vec<&str>, Vec<_>) = words
+        .into_iter()
+        .partition(|word| starts_with_version(word));
+    let channel = versions.iter().find_map(|word| detect_from_version(word))?;
     // If the title names this release's own version, another one can be an older build's.
-    // Then it counts only if a word of the title agrees, as in `v2.0.0 Beta (2.0.0-beta.3)`.
-    let names_itself = version.is_some_and(|own| starts_with_version(own) && words.contains(&own));
-    let says = |word: &&str| word.eq_ignore_ascii_case(channel.as_str());
-    (!names_itself || words.iter().any(says)).then_some(channel)
+    // Then it counts only if the title's words agree, as in `v2.0.0 Beta (2.0.0-beta.3)`.
+    let names_itself = version.is_some_and(|own| versions.contains(&own));
+    (!names_itself || detect_from_version(&others.join(" ")) == Some(channel)).then_some(channel)
 }
 
 impl ReleaseChannel {

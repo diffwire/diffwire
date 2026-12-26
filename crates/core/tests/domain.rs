@@ -434,6 +434,19 @@ fn release_channel_detection_from_version_title_and_github_flag() {
         ),
         (Some("2.0.0"), "App 2.0.0rc2", false, Rc),
         (Some("2.0.0"), "v2.0.0 Beta (2.0.0-beta.3)", false, Beta),
+        (Some("2.0.0"), "v2.0.0 RC1 (2.0.0-rc.1)", false, Rc),
+        (
+            Some("2.0.0"),
+            "v2.0.0 Release Candidate (2.0.0-rc.1)",
+            false,
+            Rc,
+        ),
+        (
+            Some("2.0.0"),
+            "v2.0.0 Pre-release (2.0.0-pre.1)",
+            false,
+            Prerelease,
+        ),
         (
             Some("build-123"),
             "build-123: App 2.0.0-beta.1",

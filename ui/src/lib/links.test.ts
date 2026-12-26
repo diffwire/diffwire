@@ -79,6 +79,7 @@ it("requires confirmation for Custom sources and mismatched URL/domain link text
     "claude\u2024ai",
     "claude\uff0eai",
     "\u{1d41c}laude.ai",
+    "c\u2113aude.ai",
   ]) {
     expect(checkNoteLink("https://evil.example/", shown, true)).toMatchObject({
       confirm: true,
