@@ -53,22 +53,4 @@ It fetches every library entry through `diffwire_sources::client::Client` (exerc
 HTTPS-only, `GlobalDnsResolver`, redirect safety, and the real `User-Agent: Diffwire`)
 and asserts each source returns non-empty, recent entries with publisher dates.
 
-### Offline CI Checks
-
-All regular tests run offline against fixtures and in-memory SQLite:
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo run --locked -p diffwire-app -- bindings
-git diff --exit-code -- ui/src/lib/bindings.ts
-```
-
-And in `ui/`:
-
-```sh
-npm run check
-npm test
-npm run build
-```
+Then run the normal [checks](../CONTRIBUTING.md#checks).
