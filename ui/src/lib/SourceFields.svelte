@@ -19,29 +19,16 @@
   };
   let html = $derived(draft.adapter === "html_scraper");
   const initial = untrack(() => source.product_filter);
-  let selectors = $state(
-    untrack(() =>
-      source.selectors
-        ? {
-            entry: source.selectors.entry,
-            title: source.selectors.title,
-            body: source.selectors.body,
-            date: source.selectors.date ?? null,
-            link: source.selectors.link ?? null,
-            version: source.selectors.version ?? null,
-            split_heading: source.selectors.split_heading ?? null,
-          }
-        : {
-            entry: "",
-            title: "",
-            body: "",
-            date: null,
-            link: null,
-            version: null,
-            split_heading: null,
-          },
-    ),
-  );
+  let selectors = $state({
+    entry: "",
+    title: "",
+    body: "",
+    date: null,
+    link: null,
+    version: null,
+    split_heading: null,
+    ...untrack(() => source.selectors),
+  });
   let include = $state(initial?.include_keywords.join("\n") ?? "");
   let exclude = $state(initial?.exclude_keywords.join("\n") ?? "");
   let tagPattern = $state(initial?.tag_regex ?? "");
@@ -70,7 +57,6 @@
       ...draft,
       repo: repository ? draft.repo : null,
       url: repository ? null : draft.url,
-      refresh_minutes: draft.refresh_minutes ?? null,
       selectors: html
         ? {
             entry: selectors.entry,

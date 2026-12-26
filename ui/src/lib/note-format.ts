@@ -132,7 +132,7 @@ function tableLimit(): MarkedExtension {
 }
 
 /** Markup and the blocks held back from it, or an error if the note is too large. */
-async function convert({ pieces, used }: Job, budget = new Budget(used)): Promise<Formatted> {
+async function convert(pieces: Piece[], budget: Budget): Promise<Formatted> {
   let source = 0;
   for (const { markdown } of pieces) source += markdown.length;
   if (source > LIMITS.source) throw new TooLarge();
@@ -175,7 +175,7 @@ async function convert({ pieces, used }: Job, budget = new Budget(used)): Promis
 export async function formatNote(job: Job, reply: (message: Reply) => void) {
   const budget = new Budget(job.used);
   try {
-    const note = await convert(job, budget);
+    const note = await convert(job.pieces, budget);
     reply({ kind: "note", note });
     if (job.colour) await colour(note.blocks, budget, reply);
   } catch {

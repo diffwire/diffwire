@@ -374,25 +374,18 @@ nav h2 {
   flex: none;
   font-weight: 400;
 }
-.badge.custom {
+.badge.custom,
+.badge.channel {
   color: var(--muted-foreground);
   background: var(--muted);
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0 5px;
   font-size: 11px;
-  line-height: 16px;
 }
 .badge.channel {
   color: var(--warning);
-  background: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0 5px;
-  font-size: 11px;
-  line-height: 16px;
 }
-.warning,
 .notice {
   color: var(--warning);
 }
@@ -653,7 +646,6 @@ kbd {
 }
 /* Blocks off screen are not laid out, so any length stays cheap. */
 .prose .plain-text {
-  overflow-wrap: anywhere;
   white-space: pre-wrap;
   content-visibility: auto;
   contain-intrinsic-size: auto 1000px;
@@ -816,8 +808,10 @@ footer .footer-help {
   inset: 0;
   margin: auto;
   height: fit-content;
+  max-height: 90dvh;
   width: 420px;
   padding: 24px;
+  overflow: auto;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--background);
@@ -920,12 +914,10 @@ select {
   min-height: 24px;
 }
 kbd {
-  padding: 1px 5px;
   font:
     11px JetBrains,
     monospace;
   color: var(--muted-foreground);
-  white-space: nowrap;
 }
 .popup {
   z-index: 8;
@@ -945,10 +937,6 @@ kbd {
 .popup [data-highlighted] {
   background: var(--accent);
   color: var(--primary);
-}
-.dialog {
-  max-height: 90dvh;
-  overflow: auto;
 }
 .dialog.palette {
   width: 536px;
@@ -1311,13 +1299,6 @@ mark {
 .tidy-list {
   list-style: disc;
   padding-left: 22px;
-  margin: 0;
-}
-.tidy-item {
-  margin: 6px 0;
-}
-.tidy-item::marker {
-  color: var(--primary);
 }
 .tidy-section[data-kind="breaking_changes"] .tidy-item::marker {
   color: var(--warning);
@@ -1537,9 +1518,6 @@ mark {
 }
 .library-name {
   font-weight: 500;
-}
-.library-vendor {
-  color: var(--muted-foreground);
 }
 .library-empty {
   padding: 20px 8px;

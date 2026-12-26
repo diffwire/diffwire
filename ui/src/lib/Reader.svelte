@@ -109,39 +109,22 @@
   }
 
   $effect(() => {
-    void row.id;
     void tidySetting;
     overrideOriginal = null;
   });
   $effect(() => {
-    void row.id;
-    expandedSections = {};
-  });
-  $effect(() => {
     let active = true;
-    const id = row.id;
     // A check may have changed the open note.
     void row.fetched_at;
     void row.official;
     const shown = untrack(() => detail);
-    if (shown?.id !== id) {
-      detail = undefined;
-      originalBody = undefined;
-      renderedSections = undefined;
-      plainBody = undefined;
-      footerBody = undefined;
-      creditsBody = undefined;
-    }
     failed = false;
     upToDate = false;
-    request(commands.getRelease(id))
+    request(commands.getRelease(row.id))
       .then((loaded) => {
         if (!active) return;
         upToDate = true;
-        if (
-          shown?.id === id &&
-          shown.release.content_hash === loaded.release.content_hash
-        ) {
+        if (shown?.release.content_hash === loaded.release.content_hash) {
           // The hash leaves these out. Setting them in place keeps the rendered text.
           shown.release.url = loaded.release.url;
           shown.official = loaded.official;
@@ -322,7 +305,6 @@
   $effect(() => {
     void localQuery;
     void lib.filter.search;
-    void row.id;
     void showOriginal;
     position = undefined;
     found = undefined;
@@ -421,7 +403,6 @@
     void textRead;
     if (!ready || !root) return;
     void renderedSections;
-    void originalBody;
     highlightMatches(root, query);
     if (creditsEl && creditsBody) highlightMatches(creditsEl, query);
     const local = localQuery && position != null;
@@ -499,35 +480,33 @@
   {#if entry.prose}
     <div class="prose tidy-prose" use:article={entry.prose}></div>
   {/if}
-  {#if entry.runs.length > 0}
-    {#each entry.runs as run}
-      <ul class="prose tidy-list">
-        {#each run.items as item}
-          <li class="tidy-item">
-            {#each item.tags as tag}
-              <span class="area-tag">{tag}</span>
-            {/each}<span class="tidy-item-body" use:article={item.body}></span>
-          </li>
-        {/each}
-      </ul>
-      {#if run.after}
-        <div class="prose tidy-prose" use:article={run.after}></div>
-      {/if}
-    {/each}
-    {#if entry.visible < entry.section.items.length}
-      <button
-        type="button"
-        class="show-all"
-        onclick={() => {
-          expandedSections = {
-            ...expandedSections,
-            [sectionKey(entry.section)]: true,
-          };
-        }}
-      >
-        Show all {entry.section.count} {entry.section.item_noun}
-      </button>
+  {#each entry.runs as run}
+    <ul class="prose tidy-list">
+      {#each run.items as item}
+        <li class="tidy-item">
+          {#each item.tags as tag}
+            <span class="area-tag">{tag}</span>
+          {/each}<span class="tidy-item-body" use:article={item.body}></span>
+        </li>
+      {/each}
+    </ul>
+    {#if run.after}
+      <div class="prose tidy-prose" use:article={run.after}></div>
     {/if}
+  {/each}
+  {#if entry.visible < entry.section.items.length}
+    <button
+      type="button"
+      class="show-all"
+      onclick={() => {
+        expandedSections = {
+          ...expandedSections,
+          [sectionKey(entry.section)]: true,
+        };
+      }}
+    >
+      Show all {entry.section.count} {entry.section.item_noun}
+    </button>
   {/if}
 {/snippet}
 
@@ -612,13 +591,13 @@
         {:else if emptyTidy}
           <p class="empty-note">
             No details were published for this release.
-            <a href={url || source.official_web_url} title={url || source.official_web_url}>Source</a>
+            <a href={url} title={url}>Source</a>
           </p>
         {:else if renderedSections}
           {#if detail?.tidy.partial_changes != null}
             <p class="partial-notes">
               Partial notes · {detail.tidy.partial_changes} changes available
-              <a href={url || source.official_web_url} title={url || source.official_web_url}>Source</a>
+              <a href={url} title={url}>Source</a>
             </p>
           {/if}
           <div class="tidy-sections" bind:this={tidyEl}>

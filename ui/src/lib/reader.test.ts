@@ -519,9 +519,7 @@ it("highlights version chip and product name in both feed list and reader header
   };
   const prevCatalog = lib.catalog;
   const prevPage = lib.feed.page;
-  const prevRows = lib.feed.rows;
   lib.catalog = { categories: [], sources: [grok] };
-  lib.feed.rows = [grokRow];
   lib.feed.page = {
     rows: [grokRow],
     next: null,
@@ -607,7 +605,6 @@ it("highlights version chip and product name in both feed list and reader header
     unmount(readerComp);
     lib.catalog = prevCatalog;
     lib.feed.page = prevPage;
-    lib.feed.rows = prevRows;
   }
 });
 

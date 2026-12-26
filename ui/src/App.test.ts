@@ -69,7 +69,7 @@ it("opens links on a left or middle click only", () => {
   expect(open).toHaveBeenCalledTimes(2);
 });
 
-it("confirms links in a Custom note until its Official text is on screen", async () => {
+it("confirms links in a Custom note until its Official text is on screen, and moves between notes", async () => {
   const at = "2026-12-19T12:00:00Z";
   const note = (official: boolean, hash: string, body: string) => ({
     id: "note",
@@ -136,6 +136,7 @@ it("confirms links in a Custom note until its Official text is on screen", async
     total: 1,
     unread: 0,
   };
+  lib.feed.page.rows.push({ ...lib.feed.page.rows[0], id: "last" });
   lib.feed.select("note");
   const click = (link = "a") =>
     document
@@ -164,6 +165,12 @@ it("confirms links in a Custom note until its Official text is on screen", async
     // Only the description is checked against the address, not the website shown beside it.
     click("a.media svg");
     expect(openLink).toHaveBeenLastCalledWith("https://img.example/a.png", true, "github.com");
+    // Moving past either end stays on the last or first note.
+    for (const [key, id] of [["j", "last"], ["ArrowDown", "last"], ["k", "note"], ["ArrowUp", "note"]]) {
+      press({ key });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(lib.feed.selected).toBe(id);
+    }
   } finally {
     lib.feed.select(undefined);
     lib.feed.page = undefined;

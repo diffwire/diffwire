@@ -1,4 +1,3 @@
-import { shortcut } from "./format";
 export function keyAction(event: KeyboardEvent, enabled: boolean) {
   if (
     event.defaultPrevented ||
@@ -37,9 +36,23 @@ export function keyAction(event: KeyboardEvent, enabled: boolean) {
       : undefined;
   if (event.key === "Home" || event.key === "End") return event.key;
   if (!enabled && key.length === 1) return;
-  if (key === "r") return "refresh";
-  if (key === "/") return "search";
-  return shortcut(key.length === 1 ? key : event.key);
+  // Enter and Space stay with the focused control's native activation behavior.
+  switch (key) {
+    case "r":
+      return "refresh";
+    case "/":
+      return "search";
+    case "j":
+    case "arrowdown":
+      return "next";
+    case "k":
+    case "arrowup":
+      return "previous";
+    case "m":
+      return "toggle";
+    case "o":
+      return "open";
+  }
 }
 
 /** WebView2 reloads the page on these, which would lose the open view. */

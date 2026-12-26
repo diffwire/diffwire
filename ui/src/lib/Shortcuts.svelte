@@ -110,6 +110,5 @@
 </div>
 <hr />
 <div class="line">
-  <small>Press <kbd>?</kbd> anytime to open this list.</small>
   <Dialog.Close class="active ml-auto">Done</Dialog.Close>
 </div>

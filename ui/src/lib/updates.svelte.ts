@@ -6,7 +6,7 @@ import {
 import { errorMessage, request } from "./state.svelte";
 
 export type { UpdateStatus };
-export type PendingUpdate = Extract<UpdateStatus, { version: string }>;
+type PendingUpdate = Extract<UpdateStatus, { version: string }>;
 
 /** The update the rail footer offers, if any. */
 export function pending(status: UpdateStatus): PendingUpdate | null {

@@ -48,15 +48,11 @@
 
   let groups = $derived(groupLibrarySources(lib.sourceLibrary, query));
   let libraryTiles = $derived(productTiles(lib.sourceLibrary.sources));
-  let libraryById = $derived(
-    new Map(lib.sourceLibrary.sources.map((source) => [source.id, source])),
-  );
-
   let selectedLibrarySources = $derived(
-    Array.from(selected)
-      .filter((id) => mode === "onboarding" || !lib.sources.has(id))
-      .map((id) => libraryById.get(id))
-      .filter((source): source is Source => !!source),
+    lib.sourceLibrary.sources.filter(
+      ({ id }) =>
+        selected.has(id) && (mode === "onboarding" || !lib.sources.has(id)),
+    ),
   );
 
   let selectedCount = $derived(
@@ -74,7 +70,6 @@
   });
 
   function toggle(id: string) {
-    if (mode === "add" && lib.sources.has(id)) return;
     if (selected.has(id)) selected.delete(id);
     else selected.add(id);
   }
@@ -107,9 +102,7 @@
     libraryId: string | null,
   ) {
     if (libraryId) {
-      if (!(mode === "add" && lib.sources.has(libraryId))) {
-        selected.add(libraryId);
-      }
+      selected.add(libraryId);
     } else {
       customSources = [...customSources, source];
     }
@@ -117,17 +110,12 @@
     linkInput = "";
   }
 
-  async function submitSelection() {
+  async function add(ids: string[], custom: Source[]) {
     if (saving) return;
     saving = true;
     saveError = "";
     try {
-      const ids = selectedLibrarySources.map((source) => source.id);
-      await lib.addFromLibrary(
-        ids,
-        $state.snapshot(customSources),
-        mode === "onboarding",
-      );
+      await lib.addFromLibrary(ids, custom, mode === "onboarding");
       if (mode === "add") onClose?.();
     } catch (reason) {
       saveError = errorMessage(reason, "Could not save selected sources.");
@@ -136,17 +124,9 @@
     }
   }
 
-  async function skipOnboarding() {
-    if (saving) return;
-    saving = true;
-    saveError = "";
-    try {
-      await lib.addFromLibrary(starterSourceIds(lib.sourceLibrary), [], true);
-    } catch (reason) {
-      saveError = errorMessage(reason, "Could not add starter sources.");
-    } finally {
-      saving = false;
-    }
+  function submitSelection() {
+    const ids = selectedLibrarySources.map((source) => source.id);
+    return add(ids, $state.snapshot(customSources));
   }
 </script>
 
@@ -250,9 +230,8 @@
           </button>
         </div>
       {:else if discovered.kind === "already_following"}
-        {@const existing = discovered}
         <div class="line">
-          <strong>Already following {existing.name}</strong>
+          <strong>Already following {discovered.name}</strong>
           <button
             type="button"
             class="ml-auto"
@@ -332,7 +311,7 @@
               onchange={() => removeCustom(source.id)}
             />
             <span class="library-name truncate">{source.name}</span>
-            <small class="library-vendor truncate">{source.vendor}</small>
+            <small class="truncate">{source.vendor}</small>
             <span class="badge custom ml-auto">Custom</span>
           </label>
         {/each}
@@ -361,7 +340,7 @@
               {tile?.label}
             </span>
             <span class="library-name truncate">{source.name}</span>
-            <small class="library-vendor truncate">{source.vendor}</small>
+            <small class="truncate">{source.vendor}</small>
             <span class="badge ml-auto" title="Official">
               <BadgeCheck size={14} /> Official
             </span>
@@ -401,7 +380,7 @@
         type="button"
         class="ml-auto"
         disabled={saving}
-        onclick={skipOnboarding}
+        onclick={() => add(starterSourceIds(lib.sourceLibrary), [])}
       >
         Skip
       </button>

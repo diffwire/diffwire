@@ -49,7 +49,7 @@ const FILE_EXTENSIONS = new Set([
 const BARE_DOMAIN_RE =
   /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)([:/?#].*)?$/i;
 
-export function normalizeDomain(host: string): string {
+function normalizeDomain(host: string): string {
   return host.trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
 }
 

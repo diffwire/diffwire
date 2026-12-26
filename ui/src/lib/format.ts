@@ -41,8 +41,7 @@ export function checkStatus(
   now: number,
 ) {
   if (pending > 0) {
-    const current = Math.min(total, total - pending + 1);
-    return `Checking ${current} of ${total}…`;
+    return `Checking ${total - pending + 1} of ${total}…`;
   }
   if (checked) {
     const ago = relative(checked, now);
@@ -60,7 +59,6 @@ export function nextCheckLabel(
 ): string | null {
   if (!pollInterval || pollInterval === "off" || !nextCheck) return null;
   const remainingMs = Date.parse(nextCheck) - now;
-  if (Number.isNaN(remainingMs)) return null;
   const minutes = Math.max(1, Math.ceil(remainingMs / 60000));
   return `Next check in ${minutes} min`;
 }
@@ -132,27 +130,4 @@ export function publication(
   return now === undefined
     ? exact(row.published_at)
     : relative(row.published_at, now);
-}
-// Enter and Space stay with the focused control's native activation behavior.
-export function shortcut(key: string) {
-  switch (key) {
-    case "j":
-    case "ArrowDown":
-      return "next";
-    case "k":
-    case "ArrowUp":
-      return "previous";
-    case "m":
-      return "toggle";
-    case "o":
-      return "open";
-  }
-}
-
-export function navigation(key: string, index: number, length: number) {
-  if (!length) return -1;
-  const action = shortcut(key);
-  if (action === "next") return Math.min(length - 1, index + 1);
-  if (action === "previous") return Math.max(0, index - 1);
-  return index;
 }

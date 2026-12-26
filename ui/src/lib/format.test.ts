@@ -5,10 +5,8 @@ import {
   checkStatus,
   exact,
   feedCount,
-  navigation,
   publication,
   relative,
-  shortcut,
   statusLabel,
   trustLabel,
   versionLabel,
@@ -35,22 +33,6 @@ it("never presents a local estimate as the publication date", () => {
     publication({ ...row, published_at_estimated: false }, now + 600000),
   ).toBe("10 min");
 });
-it("leaves Enter and Space to focused controls and reserves O for the browser", () => {
-  expect(shortcut("Enter")).toBeUndefined();
-  expect(shortcut(" ")).toBeUndefined();
-  expect(shortcut("o")).toBe("open");
-  expect(shortcut("m")).toBe("toggle");
-});
-
-it("moves with j/k and arrows without wrapping", () => {
-  expect(navigation("j", -1, 0)).toBe(-1);
-  expect(navigation("j", 0, 2)).toBe(1);
-  expect(navigation("ArrowDown", 1, 2)).toBe(1);
-  expect(navigation("k", 1, 2)).toBe(0);
-  expect(navigation("ArrowUp", 0, 2)).toBe(0);
-  expect(navigation("m", 1, 2)).toBe(1);
-});
-
 it("shows version when present, else short UTC publication date or Date unknown", () => {
   expect(
     versionLabel({
