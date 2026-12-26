@@ -18,24 +18,23 @@ fn store(
     SourceResult { parsed, warning }: SourceResult,
     at: Timestamp,
 ) -> diffwire_storage::Result<Event> {
-    let (status, count, new_count, error) = match parsed {
+    let (status, new_count, error) = match parsed {
         Ok(Some(Outcome { rows, receipt })) => {
             let new_count = db.commit_ingestion(id, &rows, &receipt, at, warning.as_deref())?;
-            (Status::Ok, rows.len(), new_count, warning)
+            (Status::Ok, new_count, warning)
         }
         Ok(None) => {
             db.record_check(id, at, Status::Ok, None)?;
-            (Status::Ok, 0, 0, None)
+            (Status::Ok, 0, None)
         }
         Err(failure) => {
             db.record_check(id, at, failure.status, Some(&failure.message))?;
-            (failure.status, 0, 0, Some(failure.message))
+            (failure.status, 0, Some(failure.message))
         }
     };
     Ok(Event::Checked {
         source_id: id.into(),
         status,
-        count,
         new_count,
         error,
     })
@@ -65,7 +64,6 @@ pub(super) fn persist(
             Event::Checked {
                 source_id: id.clone(),
                 status: Status::StorageError,
-                count: 0,
                 new_count: 0,
                 error: Some(shorten(message, MAX_MESSAGE_BYTES)),
             }

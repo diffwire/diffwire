@@ -1,7 +1,7 @@
 use super::MAX_NOTE_BYTES;
 use crate::{Result, malformed};
 use ammonia::{Builder, UrlRelative};
-use diffwire_core::{Adapter, https_url};
+use diffwire_core::{Adapter, https_url, shorten};
 use markup5ever_rcdom::NodeData;
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd, html};
 use regex::Regex;
@@ -542,16 +542,13 @@ pub fn words_only(html: &str) -> (String, String) {
         Ok(tag) => text.push(&tag.replace_all(html, " ")),
         Err(_) => text.push(html),
     }
-    let mut plain = text
+    let plain = text
         .finish()
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&nbsp;", " ")
         .replace("&amp;", "&");
-    if plain.len() > MAX_WORDS_BYTES {
-        plain.truncate(plain.floor_char_boundary(MAX_WORDS_BYTES));
-        plain.push('…');
-    }
+    let plain = shorten(plain, MAX_WORDS_BYTES);
     (literal_markdown(&plain), plain)
 }
 
@@ -721,7 +718,7 @@ pub fn clean(raw: &str, adapter: Adapter, base: &Url) -> Result<(String, String)
             {
                 unsafe_markup = true
             }
-            Event::Start(tag) if !is_inline(&tag) => text.separate(),
+            Event::Start(tag) if !is_inline_end(&tag.to_end()) => text.separate(),
             Event::End(tag) if !is_inline_end(&tag) => text.separate(),
             Event::Rule => text.separate(),
             _ => (),
@@ -771,13 +768,6 @@ fn is_commit_hash(word: &str) -> bool {
         && word.bytes().all(|b| b.is_ascii_hexdigit())
         && word.bytes().any(|b| b.is_ascii_digit())
         && word.bytes().any(|b| matches!(b, b'a'..=b'f' | b'A'..=b'F'))
-}
-
-fn is_inline(tag: &Tag) -> bool {
-    matches!(
-        tag,
-        Tag::Emphasis | Tag::Strong | Tag::Strikethrough | Tag::Link { .. } | Tag::Image { .. }
-    )
 }
 
 fn is_inline_end(tag: &TagEnd) -> bool {

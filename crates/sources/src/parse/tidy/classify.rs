@@ -142,15 +142,14 @@ struct SectionBucket {
 pub(super) struct StructuredNotes {
     pub sections: Vec<TidySection>,
     pub footer_markdown: Option<String>,
-    pub stripped_dev_prefix: bool,
-    pub extracted_any_tag: bool,
-    pub moved_leading_pr: bool,
+    /// An item lost its developer prefix, gained a tag or had its leading PR link moved.
+    pub restructured: bool,
 }
 
 impl StructuredNotes {
     /// True if canonical rendering differs meaningfully from the cosmetic-only baseline.
     pub fn differs_from_baseline(&self, cosmetic_baseline: &str) -> bool {
-        if self.stripped_dev_prefix || self.extracted_any_tag || self.moved_leading_pr {
+        if self.restructured {
             return true;
         }
         if self
@@ -243,16 +242,6 @@ pub(super) fn structure_lines(
     cleaned_markdown: &str,
     source_name: Option<&str>,
 ) -> StructuredNotes {
-    if cleaned_markdown.trim().is_empty() {
-        return StructuredNotes {
-            sections: Vec::new(),
-            footer_markdown: None,
-            stripped_dev_prefix: false,
-            extracted_any_tag: false,
-            moved_leading_pr: false,
-        };
-    }
-
     let repaired = repair_detail_lists(cleaned_markdown);
     let (blocks, footer_lines) = parse_blocks(repaired.as_deref().unwrap_or(cleaned_markdown));
     let standalone = blocks.len() == 1;
@@ -272,9 +261,7 @@ pub(super) fn structure_lines(
     let mut buckets: [SectionBucket; 10] = std::array::from_fn(|_| SectionBucket::default());
     let mut named: Vec<(String, SectionBucket)> = Vec::new();
     let mut topic_indices = HashMap::new();
-    let mut stripped_dev_prefix = false;
-    let mut extracted_any_tag = false;
-    let mut moved_leading_pr = false;
+    let mut restructured = false;
 
     for (block_idx, (block, is_full_changelog)) in
         blocks.into_iter().zip(dev_list_flags).enumerate()
@@ -329,15 +316,7 @@ pub(super) fn structure_lines(
                         before_full_changelog,
                         has_new_features_heading,
                     );
-                    if result.stripped_dev_prefix {
-                        stripped_dev_prefix = true;
-                    }
-                    if !result.item.tags.is_empty() {
-                        extracted_any_tag = true;
-                    }
-                    if result.moved_leading_pr {
-                        moved_leading_pr = true;
-                    }
+                    restructured |= result.restructured || !result.item.tags.is_empty();
                     if result.kind == TidySectionKind::OtherChanges {
                         if let Some(name) = publisher {
                             result.item.tags.retain(|tag| tag != name);
@@ -414,9 +393,7 @@ pub(super) fn structure_lines(
     StructuredNotes {
         sections,
         footer_markdown,
-        stripped_dev_prefix,
-        extracted_any_tag,
-        moved_leading_pr,
+        restructured,
     }
 }
 
@@ -785,7 +762,7 @@ fn parse_blocks(cleaned_markdown: &str) -> (Vec<ParsedBlock>, Vec<String>) {
                     dev_list: stack_dev_list(&stack),
                     is_curated_prose: false,
                 });
-            } else if !items.is_empty() {
+            } else {
                 blocks.push(ParsedBlock::Bullets {
                     items,
                     heading_kind: active_heading_kind(&stack),
@@ -823,16 +800,13 @@ fn parse_blocks(cleaned_markdown: &str) -> (Vec<ParsedBlock>, Vec<String>) {
             i += 1;
         }
         let paragraph = lines[start..i].join("\n").trim().to_owned();
-        if !paragraph.is_empty() {
-            let target = prose_target_section(&stack);
-            let is_curated_prose = !is_stats_banner(&paragraph);
-            blocks.push(ParsedBlock::Prose {
-                text: paragraph,
-                target,
-                dev_list: stack_dev_list(&stack),
-                is_curated_prose,
-            });
-        }
+        let is_curated_prose = paragraph.contains('\n') || !is_match(&STATS_BANNER, &paragraph);
+        blocks.push(ParsedBlock::Prose {
+            text: paragraph,
+            target: prose_target_section(&stack),
+            dev_list: stack_dev_list(&stack),
+            is_curated_prose,
+        });
     }
 
     (blocks, footer_lines)
@@ -895,14 +869,6 @@ pub(super) fn partial_changes(body: &str, sections: &[TidySection]) -> Option<u3
         .find(|s| s.kind == TidySectionKind::FullChangelog)?
         .count;
     (advertised > available).then_some(available)
-}
-
-fn is_stats_banner(paragraph: &str) -> bool {
-    let trimmed = paragraph.trim();
-    if trimmed.contains('\n') {
-        return false;
-    }
-    is_match(&STATS_BANNER, trimmed)
 }
 
 fn has_pr_link(line: &str) -> bool {
@@ -1084,7 +1050,7 @@ fn bold_heading_level(stack: &[HeadingEntry]) -> u8 {
         .map_or(2, |e| e.level.saturating_add(1).min(6))
 }
 
-fn next_non_empty_line<'a>(lines: &[&'a str], start: usize) -> Option<&'a str> {
+pub(super) fn next_non_empty_line<'a>(lines: &[&'a str], start: usize) -> Option<&'a str> {
     lines[start..]
         .iter()
         .copied()
@@ -1101,53 +1067,33 @@ fn leading_indent(line: &str) -> usize {
 fn strip_indent(line: &str, max_spaces: usize) -> String {
     let mut removed = 0;
     let mut byte_idx = 0;
-    for (idx, ch) in line.char_indices() {
+    for ch in line.chars() {
         if removed >= max_spaces {
-            byte_idx = idx;
             break;
         }
-        match ch {
-            ' ' => {
-                removed += 1;
-                byte_idx = idx + 1;
-            }
-            '\t' => {
-                removed += 4;
-                byte_idx = idx + 1;
-            }
-            _ => {
-                byte_idx = idx;
-                break;
-            }
-        }
+        removed += match ch {
+            ' ' => 1,
+            '\t' => 4,
+            _ => break,
+        };
+        byte_idx += 1;
     }
     line[byte_idx..].to_owned()
 }
 
 fn parse_list_item(line: &str) -> Option<(usize, &str)> {
-    if let Some(caps) = UNORDERED_LIST.as_ref().and_then(|re| re.captures(line)) {
-        let indent = leading_indent(caps.get(1).map_or("", |m| m.as_str()));
-        let content = caps.get(2).map_or("", |m| m.as_str()).trim();
-        if !content.is_empty() {
-            return Some((indent, content));
-        }
-    }
-    if let Some(caps) = ORDERED_LIST.as_ref().and_then(|re| re.captures(line)) {
-        let indent = leading_indent(caps.get(1).map_or("", |m| m.as_str()));
-        let content = caps.get(2).map_or("", |m| m.as_str()).trim();
-        if !content.is_empty() {
-            return Some((indent, content));
-        }
-    }
-    None
+    [&UNORDERED_LIST, &ORDERED_LIST].into_iter().find_map(|re| {
+        let caps = re.as_ref()?.captures(line)?;
+        let content = caps.get(2)?.as_str().trim();
+        (!content.is_empty()).then(|| (leading_indent(&caps[1]), content))
+    })
 }
 
 fn prose_target_section(stack: &[HeadingEntry]) -> TidySectionKind {
     for entry in stack.iter().rev() {
         match entry.role {
             HeadingRole::Section(kind) => return kind,
-            HeadingRole::Headline => return TidySectionKind::Highlights,
-            HeadingRole::Neutral | HeadingRole::Area(_) => {}
+            HeadingRole::Neutral | HeadingRole::Headline | HeadingRole::Area(_) => {}
         }
     }
     TidySectionKind::Highlights
@@ -1161,14 +1107,9 @@ fn active_heading_kind(stack: &[HeadingEntry]) -> Option<TidySectionKind> {
             // An area subheading (e.g. "### Browser") nested under "New in this release" /
             // "Highlights" should classify its bullets by verb/prefix rather than forcing
             // them all into Highlights.
-            HeadingRole::Section(TidySectionKind::Highlights) | HeadingRole::Headline
-                if saw_area =>
-            {
-                return None;
-            }
+            HeadingRole::Section(TidySectionKind::Highlights) if saw_area => return None,
             HeadingRole::Section(kind) => return Some(kind),
-            HeadingRole::Headline => return Some(TidySectionKind::Highlights),
-            HeadingRole::Neutral => {}
+            HeadingRole::Neutral | HeadingRole::Headline => {}
         }
     }
     None
@@ -1426,12 +1367,7 @@ fn strip_leading_bracket_tag(text: &str) -> Option<(String, String)> {
     if rest_str.starts_with(['(', '[']) {
         return None;
     }
-    let inner_clean = inner_raw
-        .replace("\\[", "[")
-        .replace("\\]", "]")
-        .trim_end_matches('\\')
-        .trim()
-        .to_owned();
+    let inner_clean = inner_raw.trim_end_matches('\\').trim().to_owned();
     if inner_clean.is_empty()
         || inner_clean.starts_with('#')
         || inner_clean.contains("://")
@@ -1454,8 +1390,7 @@ fn strip_leading_bracket_tag(text: &str) -> Option<(String, String)> {
 struct ClassifiedItem {
     kind: TidySectionKind,
     item: TidyItem,
-    stripped_dev_prefix: bool,
-    moved_leading_pr: bool,
+    restructured: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1518,7 +1453,7 @@ fn classify_item(
 
     let mut dev_kind: Option<TidySectionKind> = None;
     let mut explicit_kind: Option<TidySectionKind> = None;
-    let mut stripped_dev_prefix = false;
+    let mut restructured = leading_pr.is_some();
     let mut verb_probe_override: Option<String> = None;
 
     // Extract leading area prefixes and/or developer type prefix in any order.
@@ -1556,7 +1491,7 @@ fn classify_item(
                     push_unique_tag(&mut tags, part);
                 }
             }
-            stripped_dev_prefix = true;
+            restructured = true;
             text = capitalize_sentence_start(rest.as_str().trim_start());
             continue;
         }
@@ -1633,7 +1568,7 @@ fn classify_item(
         //     the note has no dedicated New Features heading or after a feature-name label)
         // (b) developer type prefix (or explicit Breaking/Security prefix)
         // (c) reverts & dependency bumps -> Maintenance; first word of the change
-        // (d) Other Changes; never guess
+        // (d) Other Changes, for `structure_lines` to look at once more
         let can_promote_from_improved = !has_new_features_heading || verb_probe_override.is_some();
         let effective_heading = match heading_kind {
             Some(TidySectionKind::Improved)
@@ -1653,7 +1588,6 @@ fn classify_item(
             .unwrap_or(TidySectionKind::OtherChanges)
     };
 
-    let moved_leading_pr = leading_pr.is_some();
     let final_first = if let Some(pr) = leading_pr {
         if text.contains(&pr) {
             text
@@ -1673,8 +1607,7 @@ fn classify_item(
     ClassifiedItem {
         kind,
         item: TidyItem { tags, markdown },
-        stripped_dev_prefix,
-        moved_leading_pr,
+        restructured,
     }
 }
 
@@ -1707,11 +1640,8 @@ fn capitalize_sentence_start(text: &str) -> String {
 
 fn is_valid_colon_label(raw: &str) -> bool {
     let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.contains(['*', '_', '`', '[', ']', '(', ')']) {
-        return false;
-    }
     let words = trimmed.split_whitespace().count();
-    if words == 0 || words > MAX_COLON_LABEL_WORDS {
+    if words > MAX_COLON_LABEL_WORDS {
         return false;
     }
     // Never treat a clause starting with a known change verb (e.g. "Improved the Bash permission prompt:")
@@ -1735,8 +1665,6 @@ fn is_valid_colon_label(raw: &str) -> bool {
             "see also",
             "summary",
             "details",
-            "update",
-            "updates",
             "notice",
             "reminder",
             "caveat",
@@ -1752,19 +1680,6 @@ fn is_valid_colon_label(raw: &str) -> bool {
             "breaking changes",
             "security",
             "security fix",
-            "fixed",
-            "fix",
-            "added",
-            "add",
-            "improved",
-            "improve",
-            "changed",
-            "change",
-            "updated",
-            "removed",
-            "remove",
-            "deprecated",
-            "new",
             "feat",
             "perf",
             "refactor",
@@ -1775,7 +1690,6 @@ fn is_valid_colon_label(raw: &str) -> bool {
             "ci",
             "build",
             "style",
-            "revert",
             "full changelog",
             "error",
             "bug",
@@ -1933,12 +1847,10 @@ fn commit_action(scope: &str, text: &str) -> Option<TidySectionKind> {
         | "finalize" | "close" | "submit" | "end" | "forward" | "stat" => {
             Some(TidySectionKind::Fixed)
         }
-        "pump" | "encode" | "append" | "snapshot" | "yield" | "store" | "give" => {
-            Some(TidySectionKind::Improved)
-        }
-        "lighten" | "scope" | "use" | "read" | "share" | "normalize" | "deduplicate"
-        | "validate" | "check" | "avoid" | "cache" | "restrict" | "replace" | "limit" | "swap"
-        | "write" | "adopt" | "recognize" | "disallow" | "reject" | "clarify" => {
+        "pump" | "encode" | "append" | "snapshot" | "yield" | "store" | "give" | "lighten"
+        | "scope" | "use" | "read" | "share" | "normalize" | "deduplicate" | "validate"
+        | "check" | "avoid" | "cache" | "restrict" | "replace" | "limit" | "swap" | "write"
+        | "adopt" | "recognize" | "disallow" | "reject" | "clarify" => {
             Some(TidySectionKind::Improved)
         }
         _ => None,
@@ -2004,14 +1916,14 @@ static BEHAVIOR: OptRegex = LazyLock::new(|| {
                log|clear|respect|open|resolve|list|stay|appear|prevent|ask|refuse|use|handle|
                follow|report|continue|render|match|show|stream|complete|recover|require|come|
                end|resume|leave|take|wait|keep|preserve|count|refresh|start|return|restore)s? |
-            has|applies|shown|\w+ed|work|run|apply|carry|migrate|live|auto-reconnect|clickable|unavailable
+            has|applies|shown|\w+ed|run|apply|carry|migrate|live|auto-reconnect|clickable|unavailable
         ) |
         instead\ of | rather\ than | remembers | backs\ off | (?:opens?|appears?)\ immediately |
         (?:stays?|remain)\ (?:visible|available|selected|in\ place|collapsed|above) | survives? |
         no\ longer\ see | opens?\ directly |
         no\ longer\ (?:reloads?|warns?|asks?|suggests?|opens?|shows?\ a\ warning|included|started|appear) |
-        (?:render|type|load|run|scroll)\ faster | (?:is|are)\ cleaner |
-        (?:starts?|opens?|loads?)\ (?:faster|sooner) | (?:is|are)\ (?:faster|easier|more\ responsive|more\ reliable) |
+        (?:render|type|run|scroll)\ faster | (?:is|are)\ cleaner |
+        (?:starts?|opens?|loads?)\ (?:faster|sooner) | (?:is|are)\ (?:faster|easier|more\ responsive) |
         less\ memory | fewer\ slowdowns | performance\ improvements? | improved\ performance |
         (?:ui|visual)\ polish | (?:keeps?|preserves?)\ (?:your|the|a|consistent) |
         ^(?:redesigned|replaced|restyled|refreshed|refined|renamed|increased|enhanced|

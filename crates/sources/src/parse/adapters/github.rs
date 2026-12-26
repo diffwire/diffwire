@@ -1,5 +1,6 @@
 use super::{DATE, Entry, Files, date};
 use crate::{Result, malformed, parse::MAX_ENTRIES};
+use diffwire_core::day_id;
 use jiff::Timestamp;
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag};
 use regex::Regex;
@@ -48,9 +49,6 @@ pub(super) fn releases(raw: &str) -> Result<Vec<Entry>> {
 }
 
 pub(super) fn changelog_page(base: &Url) -> Result<Url> {
-    if base.host_str() != Some("raw.githubusercontent.com") {
-        return Ok(base.clone());
-    }
     let mut parts = base.path().trim_start_matches('/').splitn(3, '/');
     let (Some(owner), Some(repo), Some(path)) = (parts.next(), parts.next(), parts.next()) else {
         return Err(malformed("missing GitHub file path"));
@@ -165,10 +163,6 @@ impl HeadingStyle {
     }
 }
 
-fn day_id(day: Timestamp) -> String {
-    day.strftime("%Y-%m-%d").to_string()
-}
-
 pub(super) fn changelog(raw: &str, version: &Regex) -> Result<Vec<Entry>> {
     let dated = DATE.as_ref().map_err(malformed)?;
     let mut entries = Vec::new();
@@ -243,48 +237,29 @@ pub(super) fn changelog(raw: &str, version: &Regex) -> Result<Vec<Entry>> {
                 if !starts_release {
                     continue;
                 }
-                if let Some(found) = found {
-                    // A changelog can look dated until its first single-digit month, and its
-                    // releases keep the ids they had until then.
-                    let id = match date(&title) {
-                        Some(day) => explicit_anchor
-                            .map(str::to_owned)
-                            .unwrap_or_else(|| day_id(day)),
-                        None => found.as_str().to_owned(),
-                    };
-                    let parsed_date = dated
-                        .find(&title)
-                        .and_then(|matched| date(matched.as_str()))
-                        .or_else(|| date(after_version(&title, &found)));
-                    previous = Some((
-                        Entry {
-                            version: Some(found.as_str().to_owned()),
-                            id,
-                            date: parsed_date,
-                            title,
-                            url: format!("#{fragment}"),
-                            ..Entry::default()
-                        },
-                        range.end,
-                        level,
-                    ));
-                } else if let Some(parsed_date) = heading_date {
-                    let id = explicit_anchor
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| day_id(parsed_date));
-                    previous = Some((
-                        Entry {
-                            id,
-                            version: None,
-                            date: Some(parsed_date),
-                            title,
-                            url: format!("#{fragment}"),
-                            ..Entry::default()
-                        },
-                        range.end,
-                        level,
-                    ));
-                }
+                // A changelog can look dated until its first single-digit month, and its
+                // releases keep the ids they had until then.
+                let id = match (date(&title), found) {
+                    (Some(day), _) => explicit_anchor.map_or_else(|| day_id(day), str::to_owned),
+                    (None, Some(found)) => found.as_str().to_owned(),
+                    (None, None) => continue,
+                };
+                let published = heading_date.or_else(|| {
+                    let iso = dated.find(&title).and_then(|day| date(day.as_str()));
+                    iso.or_else(|| date(after_version(&title, &found?)))
+                });
+                previous = Some((
+                    Entry {
+                        id,
+                        version: found.map(|found| found.as_str().to_owned()),
+                        date: published,
+                        title,
+                        url: format!("#{fragment}"),
+                        ..Entry::default()
+                    },
+                    range.end,
+                    level,
+                ));
             }
             _ => continue,
         }

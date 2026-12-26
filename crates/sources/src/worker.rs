@@ -24,7 +24,7 @@ const MAX_MEMORY: usize = 256 * 1024 * 1024;
 /// How long one job may take once a worker has started, from sending it to having read the whole reply.
 const DEADLINE: Duration = Duration::from_secs(10);
 /// A page, with up to 32 MiB of articles read for it.
-pub const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
+const MAX_REQUEST_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_REPLY_BYTES: usize = 32 * 1024 * 1024;
 
 /// Turn this process into a worker, and never return, if that is what it was started for.

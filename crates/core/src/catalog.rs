@@ -35,14 +35,17 @@ impl Source {
     /// Returns true when two sources describe the same fetch endpoint
     /// (adapter, url/repo, selectors, and product filter).
     pub fn same_endpoint(&self, other: &Self) -> bool {
+        self.url == other.url && self.repo == other.repo && self.same_parsing(other)
+    }
+
+    /// Whether two sources would read the same releases from one page.
+    pub fn same_parsing(&self, other: &Self) -> bool {
         fn normalize(filter: &Option<ProductFilter>) -> Option<&ProductFilter> {
             filter
                 .as_ref()
                 .filter(|value| **value != ProductFilter::default())
         }
         self.adapter == other.adapter
-            && self.url == other.url
-            && self.repo == other.repo
             && self.selectors == other.selectors
             && normalize(&self.product_filter) == normalize(&other.product_filter)
     }

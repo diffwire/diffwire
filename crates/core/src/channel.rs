@@ -1,21 +1,4 @@
-use crate::ReleaseChannel;
-
-fn is_version_token(token: &str) -> bool {
-    let rest = token
-        .strip_prefix(['v', 'V'])
-        .filter(|rest| rest.as_bytes().first().is_some_and(u8::is_ascii_digit))
-        .unwrap_or(token);
-    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-    if digits == 0 {
-        return false;
-    }
-    let after_major = &rest[digits..];
-    after_major.starts_with('.')
-        && after_major
-            .as_bytes()
-            .get(1)
-            .is_some_and(u8::is_ascii_digit)
-}
+use crate::{ReleaseChannel, title::starts_with_version};
 
 fn detect_from_version(version: &str) -> Option<ReleaseChannel> {
     let core = version.split('+').next().unwrap_or(version);
@@ -25,42 +8,27 @@ fn detect_from_version(version: &str) -> Option<ReleaseChannel> {
         .map(str::to_ascii_lowercase)
         .collect();
 
-    if runs.iter().any(|run| run == "nightly") {
-        return Some(ReleaseChannel::Nightly);
-    }
-    if runs.iter().any(|run| run == "canary") {
-        return Some(ReleaseChannel::Canary);
-    }
-    if runs.iter().any(|run| run == "alpha") {
-        return Some(ReleaseChannel::Alpha);
-    }
-    if runs.iter().any(|run| run == "beta") {
-        return Some(ReleaseChannel::Beta);
-    }
-    if runs.iter().any(|run| run == "rc")
-        || runs
-            .windows(2)
-            .any(|pair| pair[0] == "release" && pair[1] == "candidate")
-    {
-        return Some(ReleaseChannel::Rc);
-    }
-    if runs.iter().any(|run| run == "preview") {
-        return Some(ReleaseChannel::Preview);
-    }
-    if runs.iter().any(|run| run == "dev") {
-        return Some(ReleaseChannel::Dev);
-    }
-    if runs.iter().any(|run| run == "pre" || run == "prerelease") {
-        return Some(ReleaseChannel::Prerelease);
-    }
-    None
+    let has = |word: &str| runs.iter().any(|run| run == word);
+    use ReleaseChannel::*;
+    [Nightly, Canary, Alpha, Beta, Rc, Preview, Dev, Prerelease]
+        .into_iter()
+        .find(|channel| {
+            has(channel.as_str())
+                || match channel {
+                    Rc => runs
+                        .windows(2)
+                        .any(|pair| *pair == ["release", "candidate"]),
+                    Prerelease => has("pre"),
+                    _ => false,
+                }
+        })
 }
 
 fn detect_from_title_version(title: &str) -> Option<ReleaseChannel> {
     for token in title.split_whitespace() {
         let trimmed =
             token.trim_matches(|ch: char| matches!(ch, '(' | ')' | '[' | ']' | ',' | ':' | ';'));
-        if is_version_token(trimmed)
+        if starts_with_version(trimmed.strip_prefix(['v', 'V']).unwrap_or(trimmed))
             && let Some(channel) = detect_from_version(trimmed)
         {
             return Some(channel);

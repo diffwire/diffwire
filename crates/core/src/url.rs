@@ -54,7 +54,8 @@ impl Source {
     }
 }
 
-fn valid_repo(repo: &str) -> bool {
+/// Whether a text is `owner/repository`.
+pub fn valid_repo(repo: &str) -> bool {
     repo.split_once('/').is_some_and(|(owner, name)| {
         [owner, name].iter().all(|segment| {
             !matches!(*segment, "" | "." | "..")

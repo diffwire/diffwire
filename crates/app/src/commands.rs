@@ -97,9 +97,7 @@ pub enum SyncEvent {
         source_ids: Vec<String>,
     },
     /// A manual refresh left this source out because it was just checked.
-    RecentlyChecked {
-        source_id: String,
-    },
+    RecentlyChecked,
     Checking {
         source_id: String,
     },
@@ -130,7 +128,6 @@ pub fn forward(app: &AppHandle, progress: Progress) {
             status,
             new_count,
             error,
-            ..
         } => SyncEvent::Checked {
             source_id,
             status,
@@ -138,10 +135,8 @@ pub fn forward(app: &AppHandle, progress: Progress) {
             error,
         },
         Progress::Failed { source_id, error } => SyncEvent::Failed { source_id, error },
-        Progress::Completed { error, .. } => SyncEvent::Completed { error },
-        Progress::Skipped(source_id, Decision::RecentlyChecked) => {
-            SyncEvent::RecentlyChecked { source_id }
-        }
+        Progress::Completed { error } => SyncEvent::Completed { error },
+        Progress::Skipped(_, Decision::RecentlyChecked) => SyncEvent::RecentlyChecked,
         Progress::Skipped(..) => return,
     };
     if matches!(
@@ -179,8 +174,6 @@ struct ReleaseDetail {
     id: String,
     release: Release,
     official: bool,
-    first_seen_at: WireTimestamp,
-    read_at: Option<WireTimestamp>,
     tidy: TidyNotes,
 }
 
@@ -199,8 +192,6 @@ async fn get_release(id: String, state: State<'_, AppState>) -> Response<Release
         id: stored.id,
         release: stored.release,
         official,
-        first_seen_at: stored.first_seen_at,
-        read_at: stored.read_at,
         tidy,
     })
 }

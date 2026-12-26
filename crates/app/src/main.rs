@@ -6,7 +6,7 @@ mod navigation;
 mod poll;
 mod startup;
 mod update;
-use diffwire_sources::{Event, RefreshService};
+use diffwire_sources::RefreshService;
 use diffwire_storage::Database;
 use jiff::Timestamp;
 use std::path::{Path, PathBuf};
@@ -23,35 +23,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match args.as_slice() {
         [] => desktop(None),
         [flag, path] if flag == "--db" => desktop(Some(path.into())),
-        [command, flag, path] if command == "refresh" && flag == "--db" => refresh(path.into()),
         [command] if command == "bindings" => bindings::generate(),
-        _ => Err("usage: diffwire [--db <path> | refresh --db <path> | bindings]".into()),
+        _ => Err("usage: diffwire [--db <path> | bindings]".into()),
     }
-}
-
-fn refresh(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
-    let now = Timestamp::now();
-    let db = Arc::new(Mutex::new(Database::open(path, now)?));
-    let service = RefreshService::new(db.clone(), |event| match event {
-        Event::Checked {
-            source_id,
-            status,
-            count,
-            error,
-            ..
-        } => println!(
-            "{source_id}: {} ({count}) {}",
-            status.as_str(),
-            error.unwrap_or_default()
-        ),
-        Event::Skipped(id, decision) => println!("{id}: {decision:?}"),
-        _ => (),
-    })?;
-    tokio::runtime::Runtime::new()?.block_on(service.refresh_all(true, now))?;
-    if let Ok(mut db) = db.lock() {
-        db.tidy()?;
-    }
-    Ok(())
 }
 
 fn desktop(custom_path: Option<PathBuf>) -> Result<(), Box<dyn std::error::Error>> {

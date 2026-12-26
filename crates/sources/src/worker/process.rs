@@ -2,7 +2,7 @@
 //! length followed by that many bytes, in both directions. The worker also sends an empty
 //! message when it is ready, and one each time it has read a request and starts on it.
 
-use super::{Crash, FLAG, MAX_REPLY_BYTES, MAX_REQUEST_BYTES, Stopped, platform};
+use super::{Crash, FLAG, MAX_REPLY_BYTES, Stopped, platform};
 use std::{
     io::{self, Read, Write},
     process::Stdio,
@@ -135,11 +135,7 @@ fn answer_all(mut requests: impl Read, mut replies: impl Write) -> io::Result<()
             Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
             result => result?,
         }
-        let length = u32::from_le_bytes(length) as usize;
-        if length > MAX_REQUEST_BYTES {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        let mut request = vec![0; length];
+        let mut request = vec![0; u32::from_le_bytes(length) as usize];
         requests.read_exact(&mut request)?;
         replies.write_all(&frame_length(&[])?)?;
         replies.flush()?;

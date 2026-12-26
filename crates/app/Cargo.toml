@@ -39,6 +39,3 @@ wiremock.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-
-[features]
-custom-protocol = ["tauri/custom-protocol"]

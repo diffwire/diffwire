@@ -9,9 +9,8 @@ const MAX_CATALOG_BYTES: u64 = 4 * 1024 * 1024;
 
 async fn lock_catalog_write(
     activity: &tokio::sync::RwLock<()>,
-    timeout: Duration,
 ) -> Response<tokio::sync::RwLockWriteGuard<'_, ()>> {
-    tokio::time::timeout(timeout, activity.write())
+    tokio::time::timeout(CATALOG_WAIT_TIMEOUT, activity.write())
         .await
         .map_err(|_| {
             CommandError::message(
@@ -44,7 +43,7 @@ pub(super) async fn add_library_sources(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Response<Catalog> {
-    let _exclusive = lock_catalog_write(&state.activity, CATALOG_WAIT_TIMEOUT).await?;
+    let _exclusive = lock_catalog_write(&state.activity).await?;
     let catalog = state
         .query(move |db| {
             db.add_library_sources(&source_ids, &custom_sources, complete_onboarding)?;
@@ -74,19 +73,15 @@ pub(super) async fn change_catalog(
     change: CatalogChange,
     state: State<'_, AppState>,
 ) -> Response<Catalog> {
-    let _exclusive = lock_catalog_write(&state.activity, CATALOG_WAIT_TIMEOUT).await?;
+    let _exclusive = lock_catalog_write(&state.activity).await?;
     let catalog = state
         .query(move |db| {
             match change {
                 CatalogChange::Category { category } => db.save_category(&category)?,
                 CatalogChange::Source { source } => db.save_source(&source)?,
                 CatalogChange::Order { ids } => db.reorder_categories(&ids)?,
-                CatalogChange::RemoveCategory { id } => {
-                    db.delete_category(&id)?;
-                }
-                CatalogChange::RemoveSource { id } => {
-                    db.delete_source(&id)?;
-                }
+                CatalogChange::RemoveCategory { id } => db.delete_category(&id)?,
+                CatalogChange::RemoveSource { id } => db.delete_source(&id)?,
                 CatalogChange::Import { catalog, mode } => db.apply_catalog(&catalog, mode)?,
             }
             db.catalog()
@@ -271,7 +266,7 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(5)).await;
             drop(running);
         });
-        let guard = lock_catalog_write(&activity, Duration::from_secs(60)).await;
+        let guard = lock_catalog_write(&activity).await;
         assert!(guard.is_ok());
         releaser.await.unwrap();
     }
@@ -280,7 +275,7 @@ mod tests {
     async fn catalog_write_times_out_when_check_never_finishes() {
         let activity = tokio::sync::RwLock::new(());
         let _running = activity.read().await;
-        let error = match lock_catalog_write(&activity, Duration::from_secs(60)).await {
+        let error = match lock_catalog_write(&activity).await {
             Ok(_) => panic!("expected timeout while check lock is held"),
             Err(error) => error,
         };

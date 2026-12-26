@@ -3,57 +3,9 @@
 //! Keep these rules in sync with `ui/src/lib/markdown.ts` (`parseSearchTerms`)
 //! and `docs/search.md`.
 
-/// A single normalized search term parsed from user input.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchTerm {
-    /// Whitespace-delimited term with straight (`'`) and curly (`’`) apostrophes stripped
-    /// (falling back to the raw term if it consisted solely of apostrophes).
-    pub normalized: String,
-    /// True when the term starts with an ASCII digit or `v`/`V` + ASCII digit,
-    /// so both bare (`0.1.17`) and `v`-prefixed (`v0.1.17`) forms should match.
-    pub version_variant: bool,
-}
-
-fn strip_apostrophes(term: &str) -> String {
-    term.chars().filter(|&c| c != '\'' && c != '’').collect()
-}
-
-fn is_version_variant(term: &str) -> bool {
-    let bytes = term.as_bytes();
-    bytes.first().is_some_and(u8::is_ascii_digit)
-        || (bytes.first().is_some_and(|&b| b == b'v' || b == b'V')
-            && bytes.get(1).is_some_and(u8::is_ascii_digit))
-}
-
 /// Whether the index keeps anything of a term. It has only letters, digits, `+` and `#`.
-fn is_searchable(term: &SearchTerm) -> bool {
-    term.normalized
-        .contains(|c: char| c.is_alphanumeric() || matches!(c, '+' | '#'))
-}
-
-/// Split raw user input into literal search terms matching the FTS5 index rules.
-/// Lone symbols match nothing, so they are left out unless there is nothing else.
-pub fn parse_search_terms(query: &str) -> Vec<SearchTerm> {
-    let mut terms: Vec<_> = query
-        .split_whitespace()
-        .map(|raw| {
-            let stripped = strip_apostrophes(raw);
-            let normalized = if stripped.is_empty() {
-                raw.to_owned()
-            } else {
-                stripped
-            };
-            let version_variant = is_version_variant(&normalized);
-            SearchTerm {
-                normalized,
-                version_variant,
-            }
-        })
-        .collect();
-    if terms.iter().any(is_searchable) {
-        terms.retain(is_searchable);
-    }
-    terms
+fn is_searchable(term: &str) -> bool {
+    term.contains(|c: char| c.is_alphanumeric() || matches!(c, '+' | '#'))
 }
 
 fn quote_prefix(term: &str) -> String {
@@ -67,35 +19,35 @@ fn quote_prefix(term: &str) -> String {
 /// or `v`+digit expand strictly inside parentheses to match both bare and
 /// `v`-prefixed forms.
 pub fn fts5_query(query: &str) -> Option<String> {
-    let terms = parse_search_terms(query);
-    if terms.is_empty() {
-        return None;
-    }
-    let parts: Vec<String> = terms
-        .into_iter()
-        .map(|term| {
-            if term.version_variant {
-                let bytes = term.normalized.as_bytes();
-                if bytes.first().is_some_and(u8::is_ascii_digit) {
-                    format!(
-                        "({} OR {})",
-                        quote_prefix(&term.normalized),
-                        quote_prefix(&format!("v{}", term.normalized))
-                    )
-                } else {
-                    let bare = &term.normalized[1..];
-                    format!(
-                        "({} OR {})",
-                        quote_prefix(&term.normalized),
-                        quote_prefix(bare)
-                    )
-                }
-            } else {
-                quote_prefix(&term.normalized)
-            }
+    let mut terms: Vec<_> = query
+        .split_whitespace()
+        .map(|raw| {
+            // The index has no apostrophes.
+            let term = raw.replace(['\'', '’'], "");
+            if term.is_empty() { raw.into() } else { term }
         })
         .collect();
-    Some(parts.join(" AND "))
+    // Lone symbols match nothing, so they are left out unless there is nothing else.
+    if terms.iter().any(|term| is_searchable(term)) {
+        terms.retain(|term| is_searchable(term));
+    }
+    let parts: Vec<_> = terms
+        .iter()
+        .map(|term| {
+            let quoted = quote_prefix(term);
+            let bare = term.strip_prefix(['v', 'V']).unwrap_or(term);
+            if !bare.starts_with(|c: char| c.is_ascii_digit()) {
+                return quoted;
+            }
+            let other = if bare == term {
+                quote_prefix(&format!("v{term}"))
+            } else {
+                quote_prefix(bare)
+            };
+            format!("({quoted} OR {other})")
+        })
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" AND "))
 }
 
 #[cfg(test)]

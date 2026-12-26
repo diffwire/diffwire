@@ -340,7 +340,7 @@ impl Database {
         custom_sources: &[Source],
         complete_onboarding: bool,
     ) -> Result<()> {
-        let library = Catalog::bundled()?;
+        let library = library()?;
         let lib_categories: HashMap<&str, &Category> = library
             .categories
             .iter()
@@ -352,28 +352,16 @@ impl Database {
             .map(|src| (src.id.as_str(), src))
             .collect();
 
-        let mut selected = Vec::with_capacity(source_ids.len());
-        let mut seen = HashSet::new();
-        for id in source_ids {
-            if !seen.insert(id.as_str()) {
-                continue;
-            }
-            let source = lib_sources.get(id.as_str()).copied().ok_or_else(|| {
-                diffwire_core::AppError::Catalog(format!("unknown library source {id}"))
-            })?;
-            selected.push(source);
-        }
-        for custom in custom_sources {
-            custom.validate()?;
-        }
-
         let tx = self.0.transaction()?;
         let mut occupied = tx
             .prepare_cached("SELECT id FROM sources")?
             .query_map([], |row| row.get::<_, String>(0))?
             .collect::<rusqlite::Result<HashSet<_>>>()?;
         let mut live: HashSet<String> = categories(&tx)?.into_iter().map(|cat| cat.id).collect();
-        for source in &selected {
+        for id in source_ids {
+            let source = lib_sources.get(id.as_str()).copied().ok_or_else(|| {
+                diffwire_core::AppError::Catalog(format!("unknown library source {id}"))
+            })?;
             // Skip before creating categories the user may have removed.
             if !occupied.insert(source.id.clone()) {
                 continue;
@@ -397,11 +385,10 @@ impl Database {
                     live.insert(cat.id.clone());
                 }
             }
-            let mut to_insert = (*source).clone();
-            to_insert.categories.retain(|id| live.contains(id));
-            write_source(&tx, &to_insert, true, to_insert.official)?;
+            write_source(&tx, source, true, source.official)?;
         }
         for custom in custom_sources {
+            custom.validate()?;
             if !occupied.insert(custom.id.clone()) {
                 return Err(diffwire_core::AppError::Catalog(format!(
                     "source {} already exists",
@@ -454,20 +441,18 @@ impl Database {
         Ok(())
     }
 
-    pub fn delete_category(&mut self, id: &str) -> Result<bool> {
-        Ok(self
-            .0
+    pub fn delete_category(&mut self, id: &str) -> Result<()> {
+        self.0
             .prepare_cached("DELETE FROM categories WHERE id=?")?
-            .execute([id])?
-            != 0)
+            .execute([id])?;
+        Ok(())
     }
 
-    pub fn delete_source(&mut self, id: &str) -> Result<bool> {
-        Ok(self
-            .0
+    pub fn delete_source(&mut self, id: &str) -> Result<()> {
+        self.0
             .prepare_cached("DELETE FROM sources WHERE id=?")?
-            .execute([id])?
-            != 0)
+            .execute([id])?;
+        Ok(())
     }
 
     pub fn export_catalog(&self, format: CatalogFormat) -> Result<String> {

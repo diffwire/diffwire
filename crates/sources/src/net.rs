@@ -38,7 +38,6 @@ fn is_global_ipv4(ip: Ipv4Addr) -> bool {
         && !ip.is_documentation()
         && !benchmarking
         && !ip.is_multicast()
-        && !ip.is_broadcast()
         && !reserved
 }
 
@@ -123,10 +122,7 @@ impl Resolve for GlobalDnsResolver {
         let host = name.as_str().to_owned();
         let lookup = self.0;
         Box::pin(async move {
-            let resolved = tokio::task::spawn_blocking(move || lookup(&host))
-                .await
-                .map_err(|err| Box::new(err) as Box<dyn StdError + Send + Sync>)?
-                .map_err(|err| Box::new(err) as Box<dyn StdError + Send + Sync>)?;
+            let resolved = tokio::task::spawn_blocking(move || lookup(&host)).await??;
 
             if resolved.is_empty() {
                 return Ok(Box::new(std::iter::empty()) as Addrs);

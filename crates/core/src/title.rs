@@ -55,50 +55,32 @@ const MONTHS: &[&str] = &[
     "dec",
 ];
 
+fn is_separator(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '-' | '—' | '–' | ':' | '/' | '|' | '·')
+}
+
 fn trim_separators(text: &str) -> &str {
-    text.trim_start_matches(|c: char| {
-        c.is_whitespace() || matches!(c, '-' | '—' | '–' | ':' | '/' | '|' | '·')
-    })
+    text.trim_start_matches(is_separator)
 }
 
 fn strip_prefix_ci_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
-    let word_len = word.len();
-    if text.len() < word_len || !text.is_char_boundary(word_len) {
-        return None;
-    }
-    if !text[..word_len].eq_ignore_ascii_case(word) {
-        return None;
-    }
-    let rest = &text[word_len..];
-    match rest.chars().next() {
-        None => Some(rest),
-        Some(c)
-            if c.is_whitespace()
-                || matches!(c, '-' | '—' | '–' | ':' | '/' | '|' | '·' | '(' | ')') =>
-        {
-            Some(rest)
-        }
-        Some(_) => None,
-    }
+    let (start, rest) = text.split_at_checked(word.len())?;
+    let ends = |c| is_separator(c) || matches!(c, '(' | ')');
+    (start.eq_ignore_ascii_case(word) && rest.chars().next().is_none_or(ends)).then_some(rest)
+}
+
+/// Whether a text starts with digits, a dot and another digit.
+pub(crate) fn starts_with_version(text: &str) -> bool {
+    let rest = text.trim_start_matches(|c: char| c.is_ascii_digit());
+    let minor = rest.strip_prefix('.').filter(|_| rest.len() < text.len());
+    minor.is_some_and(|minor| minor.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 fn is_version_number(token: &str) -> bool {
-    let bytes = token.as_bytes();
-    let major = bytes.iter().take_while(|b| b.is_ascii_digit()).count();
-    if major == 0 || bytes.get(major) != Some(&b'.') {
-        return false;
-    }
-    let minor = bytes[major + 1..]
-        .iter()
-        .take_while(|b| b.is_ascii_digit())
-        .count();
-    if minor == 0 {
-        return false;
-    }
-    // Ensure remaining characters are valid version/prerelease/build characters.
-    bytes
-        .iter()
-        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'))
+    starts_with_version(token)
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'))
 }
 
 fn is_iso_date(token: &str) -> bool {
@@ -116,7 +98,7 @@ fn is_commit_hash(token: &str) -> bool {
 }
 
 fn consume_human_date(text: &str) -> Option<&str> {
-    // Matches "Dec 17, 2026" / "December 17, 2026" / "17 Dec 2026".
+    // Matches "Dec 17, 2026" / "December 17, 2026".
     for &month in MONTHS {
         if let Some(after_month) = strip_prefix_ci_word(text, month) {
             let after_month = after_month.trim_start();
@@ -223,10 +205,6 @@ fn dated_version(title: &str, known: &str) -> Option<String> {
 /// substantive text are returned unchanged.
 pub fn tidy_title(title: &str, source_name: Option<&str>, version: Option<&str>) -> String {
     let trimmed = title.trim();
-    if trimmed.is_empty() {
-        return String::new();
-    }
-
     let known = version.and_then(canonical_version);
     if let Some(version) = &known
         && let Some(label) = dated_version(trimmed, version)
