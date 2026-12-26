@@ -8,7 +8,7 @@ This is the design the app was built from. Some of it isn't built or has changed
   - The layouts below 960 px (the Sheet, and list to reader with Back). The window can't be made narrower.
   - Mute, drag handles for reordering (there are Move up and Move down buttons, and Alt+Up/Down), and removable search filters.
   - Undo after marking all as read, opening the configuration folder, and importing a catalog during first run.
-  - Checking again when the connection returns, a single Offline banner, Retry failed, and Edit source beside a parsing error. The feed shows one failing source with Retry and Open in browser, and the status bar counts every failing source.
+  - Checking again when the connection returns, a single Offline banner, Retry failed, and Edit source beside a parsing error. The feed shows one failing source with Retry and Open in browser, and the status bar counts every failing source you follow.
   - Toasts and dialog transitions. Messages appear in the status bar.
   - The feed's Filter menu (there is one Unread only button), and details moving into the reader's header on scroll.
   - The next allowed time on a disabled Retry, and returning to the same view after an update restart.

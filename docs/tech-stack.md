@@ -148,7 +148,7 @@ The window runs `marked`, `shiki` and `parse5` only in a Web Worker (`ui/src/lib
 ### 4.2 Shared Multi-Product Pages (Deduplicated Fetch + Parser Splitting)
 When multiple sources share one upstream URL (e.g., `openai.com/products/release-notes/rss.xml` for ChatGPT and the OpenAI API, or the `cline/cline` releases for three Cline sources):
 1. **URL-keyed fetch deduplication:** `crates/sources` groups due sources by `fetch_url`, fetches each URL **once** using its shared `http_cache` ETag, and fans the in-memory payload out to each dependent product parser.
-2. **Declarative `product_filter`:** Each source defines `include_keywords`, `exclude_keywords`, `tag_selector` (HTML CSS), `feed_category` (RSS/Atom category term), or `heading_regex` in config/DB to split RSS entries or HTML/Markdown sections cleanly into its own `releases` rows.
+2. **Declarative `product_filter`:** Each source defines `include_keywords`, `exclude_keywords`, `tag_selector` (HTML CSS), `feed_category` (RSS/Atom category term), `heading_regex`, or `tag_regex` (GitHub release tags) in config/DB to split RSS entries or HTML/Markdown sections cleanly into its own `releases` rows.
 3. **Drift detection:** If a non-empty shared document yields zero matches for a dependent source, `source_sync_state` records a `ParserYieldedEmpty` warning while keeping cached releases intact.
 
 ### 4.3 Source of Truth & Bundled `sources.toml`
