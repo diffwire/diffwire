@@ -1,4 +1,6 @@
 mod manage;
+#[cfg(any(windows, test))]
+pub mod notifications;
 mod update;
 use diffwire_core::{
     Catalog, DiscoverResult, FeedBound, FeedCursor, FeedFilter, FeedSnapshot, ModelTracker,
@@ -29,6 +31,7 @@ pub struct AppState {
     pub activity: tokio::sync::RwLock<()>,
     /// Set once the UI knows when the previous visit was.
     pub visited: AtomicBool,
+    pub models_open: AtomicBool,
 }
 
 pub fn set_next_poll(slot: &Mutex<Option<Timestamp>>, delay: Option<std::time::Duration>) {
@@ -122,6 +125,15 @@ struct UnreadChanged;
 /// The model tracker checked its lists.
 #[derive(Clone, Serialize, Type, Event)]
 struct ModelsChecked;
+
+/// A click on a model notification.
+#[derive(Clone, Serialize, Type, Event)]
+struct OpenModels;
+
+#[tauri::command]
+fn set_models_open(open: bool, state: State<'_, AppState>) {
+    state.models_open.store(open, Ordering::Relaxed);
+}
 
 pub fn forward(app: &AppHandle, progress: Progress) {
     let event = match progress {
@@ -481,10 +493,12 @@ pub async fn check_models(
     state: &AppState,
     force: bool,
 ) -> Result<(), diffwire_sources::Error> {
-    if state.refresh.refresh_models(force).await?
-        && let Err(error) = ModelsChecked.emit(app)
-    {
-        tracing::warn!(%error, "Model notification failed");
+    if state.refresh.refresh_models(force).await? {
+        #[cfg(windows)]
+        notifications::after_refresh(app, state).await;
+        if let Err(error) = ModelsChecked.emit(app) {
+            tracing::warn!(%error, "Model notification failed");
+        }
     }
     Ok(())
 }
@@ -523,6 +537,7 @@ pub fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             refresh_category,
             refresh_source,
             model_tracker,
+            set_models_open,
             mark_all_model_changes_seen,
             mark_model_changes_seen,
             set_model_watch,
@@ -535,6 +550,7 @@ pub fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             SyncEvent,
             UnreadChanged,
             ModelsChecked,
+            OpenModels,
             crate::update::UpdateStatus
         ])
 }

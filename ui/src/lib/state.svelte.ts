@@ -1,7 +1,7 @@
 import { tick } from "svelte";
 import { checkNoteLink, type LinkCheckResult } from "./links";
 import { productTiles } from "./tiles";
-import { olderTimestamp } from "./models";
+import { allLabs, identity, modelIndex, olderTimestamp, utcDay, type Change as ModelChange, type Watch } from "./models";
 import {
   commands,
   events,
@@ -261,6 +261,12 @@ class Library {
   /** The model tracker is open instead of the releases, which keep their filter. */
   showingModels = $state(false);
   tracker = $state<ModelTracker>();
+  /** Goes up when Models is opened, so that it starts from its list. */
+  modelPage = $state(0);
+  modelIndex = $derived(modelIndex(this.tracker));
+  modelLabs = $derived(this.tracker ? allLabs(this.tracker) : []);
+  labNames = $derived(new Map(this.modelLabs.map(({ id, name }) => [id, name])));
+  labTiles = $derived(productTiles(this.modelLabs));
   private modelChecks = $state(0);
   checkingModels = $derived(this.modelChecks > 0);
   /** When both model lists were last up to date. */
@@ -278,6 +284,8 @@ class Library {
   noticeTimer?: ReturnType<typeof setTimeout>;
   manualRefresh = false;
   now = $state(Date.now());
+  /** The current day, as days since 1970 in UTC. */
+  today = $derived(utcDay(this.now));
   editor = $state<Source | Category>();
   browsingLibrary = $state(false);
   saving = $state(0);
@@ -355,6 +363,7 @@ class Library {
     await Promise.all([
       events.syncEvent.listen(({ payload }) => this.update(payload)),
       events.unreadChanged.listen(() => this.count().catch(this.report)),
+      events.openModels.listen(() => this.openModels()),
       events.modelsChecked.listen(() => this.loadModels().catch(this.report)),
     ]);
     await Promise.all([
@@ -462,6 +471,27 @@ class Library {
     const value = await request(commands.modelTracker());
     if (sequence === this.modelsRequest) this.tracker = value;
   }
+  async watchModel(watch: Watch, watching: boolean) {
+    await request(commands.setModelWatch(watch, watching));
+    await this.loadModels();
+  }
+  async seeChanges(changes: ModelChange[], all = false) {
+    const through = this.tracker?.changes[0]?.id;
+    if (!through || !changes.length) return;
+    const models = new Map(changes.map((item) => [identity(item), item]));
+    try {
+      if (all) await request(commands.markAllModelChangesSeen(through));
+      else {
+        for (const { lab, key } of models.values())
+          await request(commands.markModelChangesSeen(lab, key, through));
+      }
+    } finally {
+      // Read back even a partially successful filtered mark. A refresh may
+      // have renamed the model or added changes above the saved bound.
+      await this.loadModels();
+    }
+  }
+
   /** Does nothing while the tracker is off. */
   async refreshModels(force: boolean) {
     if (this.prefs && this.prefs.settings.track_models !== "on") return;
@@ -475,6 +505,7 @@ class Library {
     }
   }
   openModels() {
+    this.modelPage++;
     this.showingModels = true;
     this.refreshModels(false);
   }

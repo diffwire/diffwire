@@ -12,7 +12,7 @@
     ["catalog", "Sources & categories"],
     ["shortcuts", "Keyboard shortcuts"],
   ] as const;
-  type GeneralKey = Exclude<keyof Settings, "single_keys" | "model_notifications">;
+  type GeneralKey = Exclude<keyof Settings, "single_keys">;
   const choices = {
     poll_interval_minutes: {
       label: "Poll while running",
@@ -53,6 +53,11 @@
     track_models: {
       label: "Track AI models",
       hint: "Downloads lists from models.dev and Diffwire’s GitHub repository",
+      options: { off: "Off", on: "On" },
+    },
+    model_notifications: {
+      label: "Windows notifications for models and labs you watch",
+      hint: "One notification per check, unless you’re looking at Models",
       options: { off: "Off", on: "On" },
     },
   } satisfies {
@@ -131,6 +136,7 @@
                 </small>{/if}
             </span>
             <select
+              disabled={key === "model_notifications" && prefs.track_models !== "on"}
               value={prefs[key]}
               onchange={(event) =>
                 lib.save({ [key]: event.currentTarget.value })}

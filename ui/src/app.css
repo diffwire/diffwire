@@ -1626,6 +1626,8 @@ mark {
 /* Keeps text for screen readers inside, where it cannot make the window scroll. */
 .models .scroll {
   position: relative;
+  /* A short page starts at the same place as a long one. */
+  scrollbar-gutter: stable;
 }
 .models-page {
   max-width: 864px;
@@ -1657,6 +1659,7 @@ mark {
   border-bottom: 1px solid var(--border);
 }
 .rumour-head {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1725,8 +1728,9 @@ button.rating {
   padding: 16px 0 4px;
 }
 .released li {
+  position: relative;
   display: grid;
-  grid-template-columns: 48px 19px minmax(0, 1fr);
+  grid-template-columns: 48px 19px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   min-height: 34px;
@@ -1747,11 +1751,377 @@ button.rating {
   font-size: 12px;
   line-height: 16px;
 }
+.models .muted {
+  color: var(--muted-foreground);
+}
+button.model-name {
+  min-height: 24px;
+  padding: 0;
+  border-radius: 4px;
+  font-weight: 600;
+  text-align: left;
+  user-select: text;
+}
+button.model-name:hover:enabled {
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+}
+button.model-action {
+  gap: 4px;
+  flex: none;
+  color: var(--primary);
+}
+.model-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.lab-line {
+  margin-bottom: 12px;
+}
+.lab-line .muted {
+  flex: 1;
+}
+button.watch {
+  gap: 8px;
+  white-space: nowrap;
+}
+/* Out of the way until the row is in use, or it is on. */
+button.row-bell {
+  justify-content: center;
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  opacity: 0;
+}
+button.row-bell:not([aria-pressed="true"]) {
+  color: var(--muted-foreground);
+}
+li:is(:hover, :focus-within) .row-bell,
+.row-bell[aria-pressed="true"] {
+  opacity: 1;
+}
+.model-dot {
+  position: absolute;
+  top: 50%;
+  left: -16px;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.since {
+  margin-bottom: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--sidebar);
+}
+button.tally {
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 4px;
+  text-align: left;
+}
+.tally small {
+  margin-left: 4px;
+}
+:is(.tally, .timeline-toggle, .expected, .stated) > svg {
+  color: var(--muted-foreground);
+}
+.changes {
+  padding: 4px 4px 8px;
+}
+.changes li {
+  display: grid;
+  grid-template-columns: 19px max-content minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.changes .detail {
+  color: var(--muted-foreground);
+}
+.timeline {
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.models-page .timeline + h2 {
+  margin-top: 20px;
+}
+button.timeline-toggle {
+  gap: 8px;
+  margin-left: -4px;
+  padding: 0 4px;
+}
+.axis {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  align-self: stretch;
+  margin: 4px 0 8px;
+  padding-bottom: 16px;
+}
+.axis::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  /* From the middle of the first day to the middle of the last. */
+  left: calc(50% / 28);
+  right: calc(50% / 28);
+  height: 1px;
+  background: var(--muted-foreground);
+  opacity: 0.5;
+}
+.day {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 30px;
+}
+.day::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 1px;
+  height: 5px;
+  background: var(--muted-foreground);
+  opacity: 0.65;
+}
+.day.week::before {
+  height: 10px;
+}
+.day > * {
+  grid-area: 1 / 1;
+  z-index: 1;
+}
+button.pin {
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  color: var(--primary);
+}
+.pin:is(:hover, [aria-expanded="true"]):enabled {
+  background: var(--accent);
+}
+.single,
+.today {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--background);
+}
+.today {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--primary);
+  background: var(--background);
+}
+.total {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--primary);
+  border-radius: 50%;
+  background: var(--accent);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+}
+.axis-label {
+  position: absolute;
+  top: 100%;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+}
+.day:first-child .axis-label {
+  left: 0;
+}
+.day:last-child .axis-label {
+  right: 0;
+  color: var(--primary);
+}
+.popup .release-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.release-option .tile {
+  line-height: 1;
+}
+.stated {
+  display: flex;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: 8px;
+}
+.stated > svg {
+  margin-top: 8px;
+}
+.stated ul {
+  flex: 1;
+}
+.stated li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 30px;
+}
+.stated li span {
+  color: var(--muted-foreground);
+}
+.stated .model-action {
+  margin-right: -8px;
+}
+.model-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.headline {
+  flex: 1;
+  min-width: 0;
+}
+.headline h1 {
+  font-size: 29px;
+  line-height: 35px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.headline .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.story .summary {
+  max-width: 72ch;
+  margin: 16px 0;
+  font-size: 15px;
+  line-height: 24px;
+}
+.facts {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.facts .rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.story-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.models-page .story-head h2 {
+  margin: 0;
+}
+.story > .story-head {
+  margin: 24px 0 12px;
+}
+.story-log {
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--sidebar);
+}
+.story-log li {
+  display: grid;
+  grid-template-columns: 88px 9px minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.story-log li + li {
+  padding-top: 16px;
+}
+.story-log time {
+  font-size: 12px;
+  line-height: 20px;
+}
+.track {
+  position: relative;
+}
+.track::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--muted-foreground);
+  border-radius: 50%;
+}
+.story-log li:last-child .track::before {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+/* Down to the next dot, across the space between the two. */
+.story-log li:not(:last-child) .track::after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  bottom: -22px;
+  left: 4px;
+  width: 1px;
+  background: var(--border);
+}
+.event-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.event-head a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.more-lab {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.more-lab .released {
+  margin: 12px 0 8px;
+}
+.more-lab .released li {
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+}
+.more-lab .model-action {
+  margin-left: -8px;
+}
 .models-intro p {
   max-width: 52ch;
 }
 @media (forced-colors: active) {
-  .meter .filled {
+  .meter .filled,
+  .model-dot,
+  .single,
+  .track::before {
     background: CanvasText;
     forced-color-adjust: none;
   }

@@ -56,4 +56,4 @@ A release gets one entry even if several rumours settle together. A late name ma
 
 A watch can follow a lab or one model. A model watch follows the published name when a rumour settles. Each change starts unseen. Marking changes seen stops at the newest change ID the window had received.
 
-Desktop notifications are still pending. With `model_notifications` on (default off), the backend can claim one group of unseen changes from the latest refresh for models or labs watched at both refresh and claim time. A claim survives restart and leaves the seen state alone. A later refresh replaces any unclaimed group.
+Windows notifications are off by default. With `model_notifications` on, the app shows at most one notification for each check, and none while the Models page is open in the focused window. Clicking it while it is on screen opens Models; Windows does not report later clicks from its notification centre. For each check the app claims one group of unseen changes from the latest refresh for models or labs watched at both refresh and claim time. A claim survives restart and leaves the seen state alone. A later refresh replaces any unclaimed group.

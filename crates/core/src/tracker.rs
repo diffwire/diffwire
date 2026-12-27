@@ -64,6 +64,7 @@ pub struct ReleasedModel {
 pub struct ModelStory {
     #[serde(flatten)]
     pub rumour: Rumour,
+    pub rating: Option<RumourRating>,
     pub days_to_release: Option<i32>,
 }
 
@@ -138,12 +139,11 @@ impl Rumour {
     }
 
     pub fn rating(&self) -> RumourRating {
-        let count = |kind| {
-            self.evidence
-                .iter()
-                .filter(|item| item.kind == kind)
-                .count()
-        };
+        Self::rate(self.evidence.iter())
+    }
+
+    fn rate<'a>(evidence: impl Iterator<Item = &'a Evidence> + Clone) -> RumourRating {
+        let count = |kind| evidence.clone().filter(|item| item.kind == kind).count();
         if count(EvidenceKind::Official) > 0 {
             RumourRating::Confirmed
         } else if count(EvidenceKind::Sighting) > 0 {
@@ -319,7 +319,13 @@ pub fn settle_rumours(
             .min()
             .filter(|first| *first < release.model.released)
             .map(|first| (release.model.released - first).get_days());
+        let prior = rumour
+            .evidence
+            .iter()
+            .filter(|item| item.date < release.model.released);
+        let rating = days_to_release.map(|_| Rumour::rate(prior));
         release.stories.push(ModelStory {
+            rating,
             rumour,
             days_to_release,
         });

@@ -31,6 +31,7 @@ export const commands = {
 	refreshCategory: (id: string, force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_category", { id, force }, options)),
 	refreshSource: (id: string, force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_source", { id, force }, options)),
 	modelTracker: (options?: InvokeOptions) => typedError<ModelTracker_Serialize, CommandError_Serialize>(__TAURI_INVOKE("model_tracker", undefined, options)),
+	setModelsOpen: (open: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_models_open", { open }, options),
 	markAllModelChangesSeen: (through: string, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("mark_all_model_changes_seen", { through }, options)),
 	markModelChangesSeen: (lab: string, key: string, through: string, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("mark_model_changes_seen", { lab, key, through }, options)),
 	setModelWatch: (watch: ModelWatch_Deserialize, watching: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("set_model_watch", { watch, watching }, options)),
@@ -45,6 +46,7 @@ export const commands = {
 /** Events */
 export const events = {
 	modelsChecked: makeEvent<ModelsChecked, ModelsChecked>("models-checked"),
+	openModels: makeEvent<OpenModels, OpenModels>("open-models"),
 	syncEvent: makeEvent<SyncEvent_Serialize, SyncEvent_Deserialize>("sync-event"),
 	unreadChanged: makeEvent<UnreadChanged, UnreadChanged>("unread-changed"),
 	updateStatus: makeEvent<UpdateStatus_Serialize, UpdateStatus_Deserialize>("update-status"),
@@ -418,10 +420,12 @@ export type ModelNotifications = "off" | "on";
 export type ModelStory = ModelStory_Serialize | ModelStory_Deserialize;
 
 export type ModelStory_Deserialize = {
+	rating?: RumourRating | null,
 	days_to_release?: number | null,
 } & Rumour_Deserialize;
 
 export type ModelStory_Serialize = {
+	rating: RumourRating | null,
 	days_to_release: number | null,
 } & Rumour_Serialize;
 
@@ -478,6 +482,9 @@ export type ModelWatch_Serialize = {
 
 /**  The model tracker checked its lists. */
 export type ModelsChecked = null;
+
+/**  A click on a model notification. */
+export type OpenModels = null;
 
 export type PollInterval = "off" | "5" | "15" | "30" | "60";
 
