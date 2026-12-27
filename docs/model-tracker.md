@@ -15,6 +15,17 @@ Each rumour has an `id`, a `lab` (an id from `labs.toml`), the `name` the lab is
 - `expected`: what someone said about the date, and who. Set `by` to the last day that fits, but only if they named one: the app calls the rumour overdue after it. Use `null` if nobody gave a date.
 - `checked`: the day you last looked for news. After 14 days the app says it may be out of date.
 
+### Finding what is missing
+
+`node scripts/rumour-check.mjs` compares recent public pages with both lists. It needs no key, and [a workflow](../.github/workflows/rumour-check.yml) runs it every day and keeps the issue named “Rumour check” up to date. A new name adds a comment. It reports:
+
+- names that neither list has, from TestingCatalog, LobeBase, Hacker News and pull requests to the main tools that run open models
+- variants behind their lab’s newest version, such as Sol at 6.2 when Astra is at 6.3
+- active labs with no rumours
+- rumours nobody has checked for a week
+
+It never edits the rumours. A name in the report is not evidence, and most sources repeat someone else: open the page, find who said it first and add that. It can’t see posts on X, or a name without a version number, so when you check the rumours, search for every lab on its list and not only for models we already have.
+
 ### The rating
 
 Nobody picks a rating. It follows from the best evidence:

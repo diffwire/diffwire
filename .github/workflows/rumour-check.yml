@@ -1,0 +1,29 @@
+name: Rumour check
+# Looks for models the tracker does not list and keeps one issue up to date. It never changes the rumours.
+on:
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: rumour-check
+
+jobs:
+  check:
+    # Not in forks, where the issue would only confuse people.
+    if: github.repository == 'diffwire/diffwire'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 26
+      - run: node scripts/rumour-check.mjs --issue
+        env:
+          GH_TOKEN: ${{ github.token }}
