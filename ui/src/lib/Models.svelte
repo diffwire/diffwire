@@ -1,6 +1,9 @@
 <script lang="ts">
   import Radar from "@lucide/svelte/icons/radar";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
+  import Check from "@lucide/svelte/icons/check";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import { Select, Tooltip } from "bits-ui";
   import { library as lib } from "./state.svelte";
   import { productTiles } from "./tiles";
   import {
@@ -18,11 +21,17 @@
   let tracker = $derived(lib.tracker);
   const views = { all: "All", rumoured: "Rumoured", released: "Released" };
   let view = $state<keyof typeof views>("all");
+  /** An empty value would mean that nothing is chosen. */
+  const everyLab = "*";
   let chosen = $state("");
   let knownLabs = $derived(tracker ? allLabs(tracker) : []);
   let labs = $derived(tracker ? listedLabs(tracker) : []);
   // The chosen lab may have left the list since.
   let lab = $derived(labs.some(({ id }) => id === chosen) ? chosen : "");
+  let labOptions = $derived([
+    { value: everyLab, label: "All labs" },
+    ...labs.map(({ id, name }) => ({ value: id, label: name })),
+  ]);
   let names = $derived(
     new Map(knownLabs.map(({ id, name }) => [id, name])),
   );
@@ -73,15 +82,30 @@
           </button>
         {/each}
       </div>
-      <select
-        aria-label="Lab"
-        value={lab}
-        onchange={(event) => (chosen = event.currentTarget.value)}
+      <Select.Root
+        type="single"
+        items={labOptions}
+        value={lab || everyLab}
+        onValueChange={(value) => (chosen = value === everyLab ? "" : value)}
       >
-        <option value="">All labs</option>
-        {#each labs as { id, name } (id)}<option value={id}>{name}</option
-          >{/each}
-      </select>
+        <Select.Trigger
+          class="outline select"
+          aria-label={"Lab: " + (names.get(lab) ?? "All labs")}
+        >
+          {names.get(lab) ?? "All labs"}<ChevronDown />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Content class="popup options" align="end" sideOffset={6}>
+            {#each labOptions as { value, label } (value)}
+              <Select.Item {value} {label}>
+                {#snippet children({ selected })}
+                  {label}{#if selected}<Check />{/if}
+                {/snippet}
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Portal>
+      </Select.Root>
     {/if}
   </div>
   {#if !lib.prefs}
@@ -110,77 +134,87 @@
         {#if view !== "released"}
           <h2>Rumoured</h2>
           {@render outdated(tracker?.rumour_check, "the rumours")}
-          <ul class="rumours">
-            {#each rumours as rumour (rumour.id)}
-              {@const rating = ratings[rumour.rating]}
-              <li>
-                <div class="rumour-head">
-                  {@render tile(rumour.lab)}
-                  <h3>{rumour.name}</h3>
-                  <small>{names.get(rumour.lab)}</small>
-                  <span
-                    class="rating"
-                    data-rating={rumour.rating}
-                    title={rating.meaning}
-                  >
-                    <span class="meter" aria-hidden="true">
-                      {#each [1, 2, 3, 4] as step}<i
-                          class:filled={step <= rating.score}
-                        ></i>{/each}
-                    </span>
-                    {rating.label}
-                    <span class="sr-only">
-                      , {rating.score} of 4. {rating.meaning}
-                    </span>
-                  </span>
-                </div>
-                <p>{rumour.summary}</p>
-                <p class="expected">
-                  <CalendarClock size={14} />
-                  {#if rumour.expected}
-                    <span>
-                      {rumour.expected.text}
-                      <small>according to {rumour.expected.who}</small>
-                    </span>
-                    {#if rumour.overdue}<span class="badge channel"
-                        >Overdue</span
-                      >{/if}
-                  {:else}<small>No date given</small>{/if}
-                </p>
-                <ul class="evidence" aria-label="Evidence">
-                  {#each rumour.evidence as item (item.url)}
-                    <li>
-                      <time datetime={item.date} title={longDay(item.date)}
-                        >{shortDay(item.date)}</time
-                      >
-                      <span>
-                        {#if item.kind === "denial"}<span class="badge channel"
-                            >Denied</span
-                          >
-                        {/if}<strong>{item.who}</strong>: {item.text}
-                        <a href={item.url} title={item.url}
-                          >{website(item.url)}</a
+          <Tooltip.Provider delayDuration={300} disableCloseOnTriggerClick>
+            <ul class="rumours">
+              {#each rumours as rumour (rumour.id)}
+                {@const rating = ratings[rumour.rating]}
+                <li>
+                  <div class="rumour-head">
+                    {@render tile(rumour.lab)}
+                    <h3>{rumour.name}</h3>
+                    <small>{names.get(rumour.lab)}</small>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger class="rating" data-rating={rumour.rating}>
+                        <span class="meter" aria-hidden="true">
+                          {#each [1, 2, 3, 4] as step}<i
+                              class:filled={step <= rating.score}
+                            ></i>{/each}
+                        </span>
+                        {rating.label}
+                        <span class="sr-only">
+                          , {rating.score} of 4. {rating.meaning}
+                        </span>
+                      </Tooltip.Trigger>
+                      <Tooltip.Portal>
+                        <Tooltip.Content
+                          class="popup tip"
+                          side="bottom"
+                          align="end"
+                          sideOffset={6}
                         >
+                          {rating.meaning}
+                        </Tooltip.Content>
+                      </Tooltip.Portal>
+                    </Tooltip.Root>
+                  </div>
+                  <p>{rumour.summary}</p>
+                  <p class="expected">
+                    <CalendarClock size={14} />
+                    {#if rumour.expected}
+                      <span>
+                        {rumour.expected.text}
+                        <small>according to {rumour.expected.who}</small>
                       </span>
-                    </li>
-                  {/each}
-                </ul>
-                <small class:notice-text={rumour.stale}>
-                  Last looked into on {longDay(rumour.checked)}{rumour.stale
-                    ? ", so it may be out of date"
-                    : ""}
-                </small>
-              </li>
-            {:else}
-              <li class="models-none">
-                {@render missing(
-                  tracker?.rumour_check,
-                  "the rumours",
-                  "No rumours right now.",
-                )}
-              </li>
-            {/each}
-          </ul>
+                      {#if rumour.overdue}<span class="badge channel"
+                          >Overdue</span
+                        >{/if}
+                    {:else}<small>No date given</small>{/if}
+                  </p>
+                  <ul class="evidence" aria-label="Evidence">
+                    {#each rumour.evidence as item (item.url)}
+                      <li>
+                        <time datetime={item.date} title={longDay(item.date)}
+                          >{shortDay(item.date)}</time
+                        >
+                        <span>
+                          {#if item.kind === "denial"}<span class="badge channel"
+                              >Denied</span
+                            >
+                          {/if}<strong>{item.who}</strong>: {item.text}
+                          <a href={item.url} title={item.url}
+                            >{website(item.url)}</a
+                          >
+                        </span>
+                      </li>
+                    {/each}
+                  </ul>
+                  <small class:notice-text={rumour.stale}>
+                    Last looked into on {longDay(rumour.checked)}{rumour.stale
+                      ? ", so it may be out of date"
+                      : ""}
+                  </small>
+                </li>
+              {:else}
+                <li class="models-none">
+                  {@render missing(
+                    tracker?.rumour_check,
+                    "the rumours",
+                    "No rumours right now.",
+                  )}
+                </li>
+              {/each}
+            </ul>
+          </Tooltip.Provider>
         {/if}
         {#if view !== "rumoured"}
           <h2>Released</h2>

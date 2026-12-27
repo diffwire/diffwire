@@ -338,12 +338,17 @@ button.active:hover:enabled {
   background: var(--accent);
   color: var(--primary);
 }
+/* As wide as an icon and its spacing, so that every label starts at the same place. */
 .disclosure {
   justify-content: center;
+  width: 32px;
   padding: 0;
 }
 .disclosure + .choice {
-  padding-left: 4px;
+  padding-left: 0;
+}
+.choice > svg:first-child {
+  margin-right: 2px;
 }
 .count {
   margin-left: auto;
@@ -363,10 +368,6 @@ button.active:hover:enabled {
 .nav:is(:hover, :focus-within, :has(.more[aria-expanded="true"])):has(.quick)
   .count {
   display: none;
-}
-.children {
-  margin-left: 18px;
-  border-left: 1px solid var(--border);
 }
 nav h2 {
   padding: 18px 8px 6px;
@@ -948,7 +949,8 @@ kbd {
   border: 1px solid var(--border);
   box-shadow: 0 16px 54px #0005;
 }
-.popup [role="menuitem"] {
+.popup [role="menuitem"],
+.popup [role="option"] {
   cursor: pointer;
   border-radius: 5px;
   line-height: 32px;
@@ -957,6 +959,27 @@ kbd {
 .popup [data-highlighted] {
   background: var(--accent);
   color: var(--primary);
+}
+.popup.options {
+  min-width: 160px;
+  max-height: var(--bits-select-content-available-height);
+  overflow: auto;
+}
+.popup [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.popup [role="option"] svg {
+  color: var(--primary);
+}
+.popup.tip {
+  min-width: 0;
+  max-width: 280px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 16px;
 }
 .dialog.palette {
   width: 536px;
@@ -1584,8 +1607,8 @@ mark {
 .models {
   grid-column: 2 / -1;
 }
-.models .bar select {
-  height: 30px;
+.models .select {
+  gap: 4px;
 }
 .views {
   display: flex;
@@ -1631,11 +1654,12 @@ mark {
   align-items: center;
   gap: 4px 8px;
 }
-.rating {
-  display: flex;
-  align-items: center;
+button.rating {
+  cursor: default;
   gap: 8px;
-  margin-left: auto;
+  min-height: 24px;
+  /* The meter lines up with the text below, and the hover fill reaches past it. */
+  margin: 0 -8px 0 auto;
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;

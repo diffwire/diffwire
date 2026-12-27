@@ -22,7 +22,7 @@ export function keyAction(event: KeyboardEvent, enabled: boolean) {
   if (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      target.closest("input,select,textarea,[role=menu],[role=separator]"))
+      target.closest("input,select,textarea,[role=menu],[role=listbox],[aria-haspopup=listbox],[role=separator]"))
   )
     return;
   if (event.key === "?") return enabled ? "shortcuts" : undefined;

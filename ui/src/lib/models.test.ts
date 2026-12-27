@@ -67,6 +67,19 @@ function open(track: Settings["track_models"] = "on") {
   flushSync();
   return () => document.body.textContent!.replace(/\s+/g, " ");
 }
+const options = () => [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+/** Opens the lab menu and says what it offers. */
+async function labs() {
+  const trigger = document.querySelector<HTMLElement>(".select")!;
+  trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(options()).not.toHaveLength(0));
+  return options().map((option) => option.textContent!.trim());
+}
+async function choose(name: string) {
+  const option = options().find((item) => item.textContent!.trim() === name)!;
+  option.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(options()).toHaveLength(0));
+}
 beforeEach(() => {
   lib.now = Date.parse("2026-12-27T12:00:00Z");
   lib.tracker = tracker();
@@ -106,7 +119,7 @@ it("shows how solid a rumour is in words as well, with its evidence", () => {
   expect(rumour.querySelector("time")!.title).toBe("13 Dec 2026");
 });
 
-it("lists releases with their date, and only the chosen lab's", () => {
+it("lists releases with their date, and only the chosen lab's", async () => {
   open();
   const rows = () =>
     [...document.querySelectorAll(".released li")].map((row) => row.textContent!.replace(/\s+/g, " ").trim());
@@ -121,13 +134,14 @@ it("lists releases with their date, and only the chosen lab's", () => {
   show("Released");
   expect([rows().length, document.querySelectorAll(".rumour-head").length]).toEqual([2, 0]);
   show("All");
-  const select = document.querySelector("select")!;
-  expect([...select.options].map((option) => option.text)).toEqual(["All labs", "Acme", "Orbit"]);
-  select.value = "orbit";
-  select.dispatchEvent(new Event("change", { bubbles: true }));
-  flushSync();
+  expect(await labs()).toEqual(["All labs", "Acme", "Orbit"]);
+  await choose("Orbit");
   expect(rows()).toHaveLength(1);
   expect(document.querySelector(".rumour-head")).toBeNull();
+  expect(document.querySelector(".select")!.textContent!.trim()).toBe("Orbit");
+  await labs();
+  await choose("All labs");
+  expect(rows()).toHaveLength(2);
 });
 
 it("tells a missing list from an empty one", () => {
@@ -147,7 +161,7 @@ it("tells a missing list from an empty one", () => {
   expect(text()).toContain("No rumours right now");
 });
 
-it("groups by month and shortens numbers", () => {
+it("groups by month and picks the older check", () => {
   const months = byMonth([model(), model({ released: "2026-12-01" }), model({ released: "2025-12-31" })]);
   expect(months.map(({ label, models }) => [label, models.length])).toEqual([
     ["December 2026", 2],
@@ -158,7 +172,7 @@ it("groups by month and shortens numbers", () => {
   ).toBe("2026-12-27T11:00:00Z");
 });
 
-it("handles a rumour from a lab not yet in the bundled list", () => {
+it("handles a rumour from a lab not yet in the bundled list", async () => {
   const base = tracker();
   lib.tracker = {
     ...base,
@@ -168,6 +182,5 @@ it("handles a rumour from a lab not yet in the bundled list", () => {
   expect(text()).toContain("Nova 1");
   expect(document.querySelector(".rumour-head small")!.textContent).toBe("nova");
   expect(document.querySelector(".rumour-head .tile")!.textContent!.trim()).toBe("N");
-  const select = document.querySelector("select")!;
-  expect([...select.options].map((option) => option.value)).toContain("nova");
+  expect(await labs()).toContain("nova");
 });

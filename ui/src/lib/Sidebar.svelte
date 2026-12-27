@@ -123,13 +123,17 @@
     </Menu.Portal>
   </Menu.Root>
 {/snippet}
-{#snippet tree(parent: string | null)}
+{#snippet tree(parent: string | null, depth: number)}
   {#each lib.usedCategories.filter((category) => category.parent === parent) as category (category.id)}
     {@const children = lib.usedCategories.some(
       (child) => child.parent === category.id,
     )}
     {@const scope = { ...all, category_id: category.id }}
-    <div class="nav" class:active={filter?.category_id === category.id}>
+    <div
+      class="nav"
+      class:active={filter?.category_id === category.id}
+      style:padding-left={depth * 18 + "px"}
+    >
       {#if children}
         <button
           class="disclosure"
@@ -157,7 +161,7 @@
       {@render refresh(scope, category.label, category)}
     </div>
     {#if children && !collapsed.has(category.id)}<div class="children">
-        {@render tree(category.id)}
+        {@render tree(category.id, depth + 1)}
       </div>{/if}
   {/each}
 {/snippet}
@@ -193,7 +197,7 @@
     </button>
     {#if lib.usedCategories.length}
       <h2>Categories</h2>
-      {@render tree(null)}
+      {@render tree(null, 0)}
     {/if}
     <h2>Sources</h2>
     {#each lib.catalog.sources.filter((source) => source.followed) as source (source.id)}
