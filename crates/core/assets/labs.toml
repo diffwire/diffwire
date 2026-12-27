@@ -1,0 +1,65 @@
+# The labs in the model tracker, in the order they are listed.
+#
+# id:    the lab's provider id on models.dev, also used in data/rumours.json
+# owner: what models.dev calls the lab in `canonical_model_id`, where that differs from the id
+
+[[labs]]
+id = "openai"
+name = "OpenAI"
+
+[[labs]]
+id = "anthropic"
+name = "Anthropic"
+
+[[labs]]
+id = "google"
+name = "Google"
+
+[[labs]]
+id = "xai"
+name = "xAI"
+
+[[labs]]
+id = "meta"
+name = "Meta"
+
+[[labs]]
+id = "deepseek"
+name = "DeepSeek"
+
+[[labs]]
+id = "alibaba"
+name = "Alibaba"
+
+[[labs]]
+id = "mistral"
+name = "Mistral"
+
+[[labs]]
+id = "moonshotai"
+name = "Moonshot AI"
+
+[[labs]]
+id = "zai"
+name = "Z.ai"
+owner = "zhipuai"
+
+[[labs]]
+id = "minimax"
+name = "MiniMax"
+
+[[labs]]
+id = "cohere"
+name = "Cohere"
+
+[[labs]]
+id = "nvidia"
+name = "NVIDIA"
+
+[[labs]]
+id = "xiaomi"
+name = "Xiaomi"
+
+[[labs]]
+id = "stepfun"
+name = "StepFun"

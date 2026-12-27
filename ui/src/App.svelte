@@ -12,6 +12,7 @@
   import Sidebar from "./lib/Sidebar.svelte";
   import FeedList from "./lib/FeedList.svelte";
   import Reader from "./lib/Reader.svelte";
+  import Models from "./lib/Models.svelte";
   import SourceLibrary from "./lib/SourceLibrary.svelte";
   import { all, library as lib, request } from "./lib/state.svelte";
   import { commands } from "./lib/bindings";
@@ -32,11 +33,16 @@
   let search = $state<HTMLInputElement>();
   let query = $state("");
   const applySearch = debounce((value) => {
-    if (query === value && (value.trim() || null) !== lib.filter.search)
-      lib.show({ ...lib.filter, search: value.trim() || null }, false);
+    const search = value.trim() || null;
+    if (query !== value) return;
+    // The models have no search of their own: this one leaves them for all the releases.
+    if (lib.showingModels) {
+      if (search) lib.show({ ...all, search }, false);
+    } else if (search !== lib.filter.search)
+      lib.show({ ...lib.filter, search }, false);
   });
   $effect(() => {
-    const applied = lib.filter.search ?? "";
+    const applied = lib.showingModels ? "" : lib.filter.search ?? "";
     // Keep the space someone just typed between two words.
     if (untrack(() => query).trim() !== applied) query = applied;
   });
@@ -79,7 +85,7 @@
     mainWidth = mainEl.clientWidth || mainWidth;
     const aside = mainEl.querySelector("aside");
     if (aside) sidebarWidth = aside.getBoundingClientRect().width;
-    const section = mainEl.querySelector("section");
+    const section = mainEl.querySelector("section:not(.models)");
     if (section) measuredFeedWidth = section.getBoundingClientRect().width;
   }
   function startDrag(event: PointerEvent) {
@@ -138,13 +144,32 @@
   );
   let maximized = $state(false);
   let source = $derived(lib.sources.get(feed.current?.source_id ?? ""));
-  let statusText = $derived(
-    checkStatus(
-      progress.pending.length,
-      progress.total,
-      lib.health.checked,
-      lib.now,
-    ),
+  /** What the header's status and Refresh button act on: the models or every source. */
+  let checks = $derived(
+    lib.showingModels
+      ? {
+          shown: lib.prefs?.settings.track_models === "on",
+          checked: lib.modelsChecked,
+          busy: lib.checkingModels,
+          text: lib.checkingModels
+            ? "Checking…"
+            : checkStatus(0, 0, lib.modelsChecked, lib.now),
+          hint: "Check for new rumours and released models",
+          refresh: () => lib.refreshModels(true),
+        }
+      : {
+          shown: true,
+          checked: lib.health.checked,
+          busy: !!progress.pending.length,
+          text: checkStatus(
+            progress.pending.length,
+            progress.total,
+            lib.health.checked,
+            lib.now,
+          ),
+          hint: "Check every source for new releases",
+          refresh: () => lib.refresh(all),
+        },
   );
   $effect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
@@ -208,12 +233,25 @@
     if (!action) return;
     const { target } = event;
     if (action === "escape") {
+      if (lib.showingModels) {
+        if (target === search) {
+          query = "";
+          search?.blur();
+        }
+        return;
+      }
       if (query || target === search) {
         clear();
         search?.blur();
       }
       return;
     }
+    // The rest act on the releases. Arrow keys, Home and End scroll the models.
+    if (
+      lib.showingModels &&
+      !["region", "palette", "settings", "shortcuts", "search", "refresh", "refreshAll"].includes(action)
+    )
+      return;
     event.preventDefault();
     switch (action) {
       case "region":
@@ -230,7 +268,9 @@
         search?.select();
         return;
       case "refresh":
-        return lib.refresh(lib.filter);
+        return lib.showingModels
+          ? lib.refreshModels(true)
+          : lib.refresh(lib.filter);
       case "refreshAll":
         return lib.refresh(all);
       case "mark":
@@ -308,21 +348,24 @@
         <kbd>Ctrl K</kbd>
       </button>
     </div>
-    <small
-      class="ml-auto"
-      title={"Last checked " + exact(lib.health.checked)}
-    >
-      {statusText}
-    </small>
-    <button
-      class="outline"
-      onclick={() => lib.refresh(all)}
-      disabled={!!progress.pending.length}
-    >
-      <RefreshCw class={progress.pending.length ? "spin" : ""} /> Refresh
-    </button>
+    {#if checks.shown}
+      <small class="ml-auto" title={"Last checked " + exact(checks.checked)}>
+        {checks.text}
+      </small>
+      <button
+        class="outline"
+        title={checks.hint}
+        onclick={checks.refresh}
+        disabled={checks.busy}
+      >
+        <RefreshCw class={checks.busy ? "spin" : ""} /> Refresh
+      </button>
+    {/if}
   {/if}
-  <div class="controls" class:ml-auto={lib.needsOnboarding}>
+  <div
+    class="controls"
+    class:ml-auto={lib.needsOnboarding || !checks.shown}
+  >
     <button
       title="Minimize"
       aria-label="Minimize"
@@ -359,39 +402,41 @@
       : undefined}
   >
     <Sidebar {light} />
-    <FeedList bind:this={list} />
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      class="splitter"
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label="Resize feed list"
-      aria-valuemin={bounds.min}
-      aria-valuemax={bounds.max}
-      aria-valuenow={ariaFeedWidth}
-      data-dragging={dragging}
-      onpointerdown={startDrag}
-      onpointermove={moveDrag}
-      onpointerup={endDrag}
-      onpointercancel={endDrag}
-      onlostpointercapture={endDrag}
-      ondblclick={resetDivider}
-      onkeydown={dividerKey}
-    ></div>
-    {#if feed.current && source}
-      {#key feed.current.id}<Reader
-          bind:this={reader}
-          row={feed.current}
-          {source}
-        />{/key}
-    {:else if feed.loading}<article aria-busy="true">
-        <div class="skeleton"></div>
-      </article>
-    {:else}<div class="empty">
-        <Layers size={32} />Select a release to read
-      </div>{/if}
+    {#if lib.showingModels}<Models />{:else}
+      <FeedList bind:this={list} />
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div
+        class="splitter"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="Resize feed list"
+        aria-valuemin={bounds.min}
+        aria-valuemax={bounds.max}
+        aria-valuenow={ariaFeedWidth}
+        data-dragging={dragging}
+        onpointerdown={startDrag}
+        onpointermove={moveDrag}
+        onpointerup={endDrag}
+        onpointercancel={endDrag}
+        onlostpointercapture={endDrag}
+        ondblclick={resetDivider}
+        onkeydown={dividerKey}
+      ></div>
+      {#if feed.current && source}
+        {#key feed.current.id}<Reader
+            bind:this={reader}
+            row={feed.current}
+            {source}
+          />{/key}
+      {:else if feed.loading}<article aria-busy="true">
+          <div class="skeleton"></div>
+        </article>
+      {:else}<div class="empty">
+          <Layers size={32} />Select a release to read
+        </div>{/if}
+    {/if}
   </main>
   <StatusBar />
   <Palette {light} />

@@ -3,10 +3,12 @@ mod catalog;
 mod db;
 mod releases;
 mod sync_state;
+mod tracker;
 
 pub use db::Database;
 pub use releases::{repeat_id, shared_id};
 pub use sync_state::{HttpCache, Ingestion};
+pub use tracker::{TrackerCheck, TrackerList};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

@@ -123,6 +123,7 @@ const settings = {
   show_prereleases: "off",
   update_checks: "automatic",
   tidy_notes: "on",
+  track_models: "off",
 } as const;
 
 describe("the open view", () => {
@@ -143,6 +144,30 @@ describe("the open view", () => {
     vi.spyOn(commands, "countNewer").mockResolvedValue(ok(0));
   });
 
+  it("lists only categories with a followed source, and leaves one that empties", async () => {
+    const category = (id: string, parent: string | null = null) =>
+      ({ id, label: id, parent, sort_order: 0, followed: true }) as (typeof library.catalog.categories)[0];
+    const categories = [category("ai"), category("tools", "ai"), category("models", "ai"), category("browsers")];
+    const sources = [
+      { ...source, categories: ["tools"] },
+      { ...source, id: "b", categories: ["models"] },
+    ];
+    library.catalog = { sources, categories };
+    const listed = () => library.usedCategories.map(({ id }) => id);
+    expect(listed()).toEqual(["ai", "tools", "models"]);
+
+    vi.spyOn(commands, "feed").mockResolvedValue(ok(snapshot([])));
+    const change = async (unfollowed: string) => {
+      const next = sources.map((item) => ({ ...item, followed: item.id !== unfollowed }));
+      vi.spyOn(commands, "changeCatalog").mockResolvedValue(ok({ sources: next, categories }));
+      await library.change({ kind: "Order", ids: [] });
+    };
+    library.filter = { ...all, category_id: "models" };
+    await change("a");
+    expect([listed(), library.filter.category_id]).toEqual([["ai", "models"], "models"]);
+    await change("b");
+    expect([listed(), library.filter.category_id]).toEqual([["ai", "tools"], null]);
+  });
   it("marks catalog changes as waiting only while a check is pending", async () => {
     let finish!: () => void;
     const catalog = { sources: [], categories: [] };
@@ -409,5 +434,70 @@ describe("the open view", () => {
       single_keys: "disabled",
     });
     library.error = "";
+  });
+
+  it("refreshes models only when tracking is on and tracks overlapping checks", async () => {
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    const refresh = vi
+      .spyOn(commands, "refreshModels")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = () => resolve(ok(null)))),
+      )
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishSecond = () => resolve(ok(null)))),
+      );
+    vi.spyOn(commands, "setSettings").mockImplementation(async (value) =>
+      ok({
+        dwell_ms: 1500,
+        onboarding_complete: true,
+        settings: { ...settings, ...value },
+      }),
+    );
+
+    await library.refreshModels(true);
+    expect(refresh).not.toHaveBeenCalled();
+
+    library.save({ track_models: "on" });
+    await library.settingsQueue;
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(library.checkingModels).toBe(true);
+
+    const second = library.refreshModels(true);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    finishFirst();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(library.checkingModels).toBe(true);
+
+    finishSecond();
+    await second;
+    expect(library.checkingModels).toBe(false);
+
+    library.save({ track_models: "off" });
+    await library.settingsQueue;
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores out-of-order model tracker loads", async () => {
+    const empty = (error: string | null) => ({
+      labs: [],
+      rumours: [],
+      released: [],
+      rumour_check: { updated: null, error },
+      released_check: { updated: null, error: null },
+    });
+    let finishOlder!: () => void;
+    vi.spyOn(commands, "modelTracker")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishOlder = () => resolve(ok(empty("stale"))))),
+      )
+      .mockResolvedValueOnce(ok(empty("fresh")));
+    const older = library.loadModels();
+    await library.loadModels();
+    finishOlder();
+    await older;
+    expect(library.tracker?.rumour_check.error).toBe("fresh");
+    library.tracker = undefined;
   });
 });

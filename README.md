@@ -11,6 +11,7 @@ A fast Windows app for following the release notes and changelogs of the softwar
 - **Pick what to follow** from a built-in library of 38 sources: AI coding tools, assistants, models, local AI, developer tools and browsers.
 - **Add anything else** by pasting a link to a GitHub repository, an RSS or Atom feed, or a page that has one. Other changelog pages can be set up by hand.
 - **Tidy notes:** each release is sorted into New Features, Improved, Fixed and so on. *Show original* brings back the publisher's own order and headings. It isn't a copy of the page: every note is cleaned up and saved as plain formatted text.
+- **Track AI models** (optional): which are out, with dates, and which are rumoured, with a rating and the evidence.
 - **Search** every saved note, and work from the keyboard (`Ctrl+K` for commands, `?` for the shortcuts).
 - **Works offline:** notes are saved on your computer and stay readable when a source can't be reached. A source you add starts with its five newest notes, and notes are kept for 12 months.
 
@@ -24,7 +25,7 @@ The installer isn't code-signed, so Windows may show a "Windows protected your P
 
 ## Your data
 
-There is no account and no telemetry. Diffwire contacts only the sources you follow, any link you paste, and GitHub to check for app updates (you can turn that off in Settings). It never loads the images in notes: each one shows its description and website, and opens in your browser when you click it. Your notes and settings are in `%LOCALAPPDATA%\io.github.diffwire`.
+There is no account and no telemetry. Diffwire contacts only the sources you follow, any link you paste, and GitHub to check for app updates (you can turn that off in Settings). If you turn on the model tracker, it also downloads lists from models.dev and this repository. It never loads the images in notes: each one shows its description and website, and opens in your browser when you click it. Your notes and settings are in `%LOCALAPPDATA%\io.github.diffwire`.
 
 ## Build it yourself
 

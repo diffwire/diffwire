@@ -11,6 +11,7 @@
   import Layers from "@lucide/svelte/icons/layers";
   import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import Keyboard from "@lucide/svelte/icons/keyboard";
+  import Radar from "@lucide/svelte/icons/radar";
   import { all, library as lib, request } from "./state.svelte";
   import {
     commands,
@@ -32,7 +33,9 @@
     hint?: string;
     run: () => void;
   };
-  let view = $derived(paletteViewName(lib.title, lib.filter));
+  let view = $derived(
+    lib.showingModels ? "models" : paletteViewName(lib.title, lib.filter),
+  );
   let items = $derived.by(() => {
     const entries: Item[] = [
       {
@@ -42,19 +45,36 @@
         icon: RefreshCw,
         run: () => lib.refresh(all),
       },
+      ...(lib.showingModels && lib.prefs?.settings.track_models !== "on"
+        ? []
+        : [
+            {
+              group: "Actions",
+              label: "Refresh " + view,
+              hint: "R",
+              icon: RefreshCw,
+              run: () =>
+                lib.showingModels
+                  ? lib.refreshModels(true)
+                  : lib.refresh(lib.filter),
+            },
+          ]),
+      ...(lib.showingModels
+        ? []
+        : [
+            {
+              group: "Actions",
+              label: "Mark all in " + view + " as read",
+              hint: "Shift M",
+              icon: CheckCheck,
+              run: () => lib.confirm().catch(lib.report),
+            },
+          ]),
       {
         group: "Actions",
-        label: "Refresh " + view,
-        hint: "R",
-        icon: RefreshCw,
-        run: () => lib.refresh(lib.filter),
-      },
-      {
-        group: "Actions",
-        label: "Mark all in " + view + " as read",
-        hint: "Shift M",
-        icon: CheckCheck,
-        run: () => lib.confirm().catch(lib.report),
+        label: "Open models",
+        icon: Radar,
+        run: () => lib.openModels(),
       },
       {
         group: "Actions",
@@ -91,7 +111,7 @@
           updates.check();
         },
       },
-      ...lib.catalog.categories.map((category) => ({
+      ...lib.usedCategories.map((category) => ({
         group: "Categories",
         icon: Folder,
         label: category.label,

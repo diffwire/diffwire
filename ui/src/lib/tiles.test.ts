@@ -29,6 +29,10 @@ it("gives all bundled library sources distinct labels across the palette", () =>
   expect(productTiles(sources.reverse())).toEqual(tiles);
 });
 
+it("skips punctuation between words", () => {
+  expect(productTiles([{ id: "a", name: "Alibaba / Qwen" }]).get("a")!.label).toBe("AQ");
+});
+
 it("keeps identical names distinguishable beyond the palette size", () => {
   const sources = Array.from({ length: 15 }, (_, index) => ({
     id: String(index),

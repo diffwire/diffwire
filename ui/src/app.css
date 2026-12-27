@@ -53,9 +53,20 @@
   --font-mono: JetBrains, monospace;
 }
 * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
   border-color: var(--border);
+}
+/* A slim thumb without arrows or a track. It stays visible, to show that there is more. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border) content-box;
+  border: 3px solid transparent;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
 }
 body {
   background: var(--background);
@@ -223,6 +234,9 @@ nav h2,
   gap: 0;
   margin-left: 6px;
 }
+.controls.ml-auto {
+  margin-left: auto;
+}
 .controls button {
   width: 42px;
   height: 49px;
@@ -286,11 +300,17 @@ body.resizing * {
   user-select: none !important;
 }
 aside {
-  padding: 14px 10px 8px;
+  --inset: 10px;
+  padding: 14px var(--inset) 8px;
 }
+/* Reaches both edges. The rows keep their width, as the scrollbar has the right margin. */
 nav {
   flex: 1;
   overflow: auto;
+  scrollbar-gutter: stable;
+  margin: 0 calc(-1 * var(--inset)) 8px;
+  padding: 0 0 8px var(--inset);
+  border-bottom: 1px solid var(--border);
 }
 .nav {
   width: 100%;
@@ -298,6 +318,7 @@ nav {
   border-radius: 6px;
   position: relative;
   gap: 0;
+  transition: background 120ms;
 }
 button.nav {
   gap: 8px;
@@ -311,6 +332,13 @@ button.nav {
 .nav:hover {
   background: var(--muted);
 }
+/* The whole row lights up, never just the button inside it. */
+.nav:not(.active):has(.choice:active) {
+  background: var(--border);
+}
+.nav :is(.choice, .disclosure):enabled:is(:hover, :active) {
+  background: none;
+}
 .active,
 .active:hover,
 .active button:hover:enabled,
@@ -318,12 +346,17 @@ button.active:hover:enabled {
   background: var(--accent);
   color: var(--primary);
 }
+/* As wide as an icon and its spacing, so that every label starts at the same place. */
 .disclosure {
   justify-content: center;
+  width: 32px;
   padding: 0;
 }
 .disclosure + .choice {
-  padding-left: 4px;
+  padding-left: 0;
+}
+.choice > svg:first-child {
+  margin-right: 2px;
 }
 .count {
   margin-left: auto;
@@ -343,10 +376,6 @@ button.active:hover:enabled {
 .nav:is(:hover, :focus-within, :has(.more[aria-expanded="true"])):has(.quick)
   .count {
   display: none;
-}
-.children {
-  margin-left: 18px;
-  border-left: 1px solid var(--border);
 }
 nav h2 {
   padding: 18px 8px 6px;
@@ -838,7 +867,7 @@ select {
 }
 @media (max-width: 1100px) {
   aside {
-    padding-inline: 6px;
+    --inset: 6px;
   }
   .nav {
     font-size: 12px;
@@ -928,7 +957,8 @@ kbd {
   border: 1px solid var(--border);
   box-shadow: 0 16px 54px #0005;
 }
-.popup [role="menuitem"] {
+.popup [role="menuitem"],
+.popup [role="option"] {
   cursor: pointer;
   border-radius: 5px;
   line-height: 32px;
@@ -937,6 +967,27 @@ kbd {
 .popup [data-highlighted] {
   background: var(--accent);
   color: var(--primary);
+}
+.popup.options {
+  min-width: 160px;
+  max-height: var(--bits-select-content-available-height);
+  overflow: auto;
+}
+.popup [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.popup [role="option"] svg {
+  color: var(--primary);
+}
+.popup.tip {
+  min-width: 0;
+  max-width: 280px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 16px;
 }
 .dialog.palette {
   width: 536px;
@@ -1558,4 +1609,150 @@ mark {
   word-break: break-all;
   color: var(--muted-foreground);
   user-select: text;
+}
+
+/* The model tracker takes the place of the feed and the reader. */
+.models {
+  grid-column: 2 / -1;
+}
+.models .select {
+  gap: 4px;
+}
+.views {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+/* Keeps text for screen readers inside, where it cannot make the window scroll. */
+.models .scroll {
+  position: relative;
+}
+.models-page {
+  max-width: 864px;
+  margin: auto;
+  padding: 24px clamp(16px, 3.3vw, 32px) 32px;
+  user-select: text;
+}
+.models-page h2 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.models-page h2:not(:first-child) {
+  margin-top: 32px;
+}
+.models-page h3 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.models-page a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.rumours > li:not(.models-none) {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.rumour-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+button.rating {
+  cursor: default;
+  gap: 8px;
+  min-height: 24px;
+  /* The meter lines up with the text below, and the hover fill reaches past it. */
+  margin: 0 -8px 0 auto;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.meter {
+  display: flex;
+  gap: 2px;
+}
+.meter i {
+  width: 12px;
+  height: 6px;
+  border: 1px solid var(--muted-foreground);
+  border-radius: 2px;
+}
+.meter .filled {
+  background: currentColor;
+  border-color: currentColor;
+}
+.rating[data-rating="confirmed"] {
+  color: var(--success);
+}
+.rating[data-rating="strong"] {
+  color: var(--primary);
+}
+.rating[data-rating="weak"] {
+  color: var(--muted-foreground);
+}
+.expected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.evidence {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--sidebar);
+}
+.evidence li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.models-page time,
+.models-none,
+.models-source {
+  color: var(--muted-foreground);
+}
+.notice-text {
+  color: var(--warning);
+}
+.month {
+  padding: 16px 0 4px;
+}
+.released li {
+  display: grid;
+  grid-template-columns: 48px 19px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.released-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.models-none {
+  padding: 16px 0;
+}
+.models-source {
+  margin-top: 16px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.models-intro p {
+  max-width: 52ch;
+}
+@media (forced-colors: active) {
+  .meter .filled {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }

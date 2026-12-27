@@ -2,8 +2,10 @@ mod paging;
 mod persistence;
 mod progress;
 mod releases;
+mod tracker;
 use persistence::{Report, persist};
 use progress::Progress;
+pub use tracker::model_tracker;
 #[cfg(test)]
 mod tests;
 
@@ -143,6 +145,8 @@ pub struct RefreshService {
     parser: Parser,
     gate: Gate,
     slots: Semaphore,
+    /// Held while the model tracker is being updated.
+    models: tokio::sync::Mutex<()>,
     emit: Arc<dyn Fn(Event) + Send + Sync>,
 }
 
@@ -181,6 +185,7 @@ impl RefreshService {
             parser: Parser::default(),
             gate: Gate::default(),
             slots: Semaphore::new(MAX_GROUPS),
+            models: Default::default(),
             emit: Arc::new(emit),
         })
     }

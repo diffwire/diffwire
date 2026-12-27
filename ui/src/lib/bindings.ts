@@ -30,6 +30,8 @@ export const commands = {
 	refreshAll: (force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_all", { force }, options)),
 	refreshCategory: (id: string, force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_category", { id, force }, options)),
 	refreshSource: (id: string, force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_source", { id, force }, options)),
+	modelTracker: (options?: InvokeOptions) => typedError<ModelTracker_Serialize, CommandError_Serialize>(__TAURI_INVOKE("model_tracker", undefined, options)),
+	refreshModels: (force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_models", { force }, options)),
 	updateState: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize>("update_state", undefined, options),
 	/** A manual check; unlike background checks, failures are reported. */
 	checkForUpdates: (options?: InvokeOptions) => typedError<UpdateStatus_Serialize, CommandError_Serialize>(__TAURI_INVOKE("check_for_updates", undefined, options)),
@@ -39,6 +41,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	modelsChecked: makeEvent<ModelsChecked, ModelsChecked>("models-checked"),
 	syncEvent: makeEvent<SyncEvent_Serialize, SyncEvent_Deserialize>("sync-event"),
 	unreadChanged: makeEvent<UnreadChanged, UnreadChanged>("unread-changed"),
 	updateStatus: makeEvent<UpdateStatus_Serialize, UpdateStatus_Deserialize>("update-status"),
@@ -182,6 +185,37 @@ export type DiscoverResult_Serialize = { kind: "found"; source: Source_Serialize
 /**  Set when the URL matched a bundled library entry (Official). */
 library_id: string | null; entries: PreviewEntry_Serialize[] } | { kind: "already_following"; source_id: string; name: string } | { kind: "no_feed"; url: string; message: string };
 
+/**  One origin of a rumour. Repeats of the same origin are left out of the file. */
+export type Evidence = {
+	kind: EvidenceKind,
+	/**  Who said or found it. */
+	who: string,
+	text: string,
+	date: string,
+	url: string,
+};
+
+export type EvidenceKind = "official" | "sighting" | "report" | "claim" | "denial";
+
+/**  When someone said that a model is coming. */
+export type Expected = Expected_Serialize | Expected_Deserialize;
+
+/**  When someone said that a model is coming. */
+export type Expected_Deserialize = {
+	text: string,
+	who: string,
+	/**  The last day that fits what was said, if it named one. */
+	by?: string | null,
+};
+
+/**  When someone said that a model is coming. */
+export type Expected_Serialize = {
+	text: string,
+	who: string,
+	/**  The last day that fits what was said, if it named one. */
+	by: string | null,
+};
+
 /**  Bound a bulk read to the view's filter and insertion horizon. */
 export type FeedBound = FeedBound_Serialize | FeedBound_Deserialize;
 
@@ -290,7 +324,68 @@ export type HtmlSelectors_Serialize = {
 
 export type ImportMode = "Merge" | "Replace";
 
+export type Lab = Lab_Serialize | Lab_Deserialize;
+
+export type Lab_Deserialize = {
+	id: string,
+	name: string,
+	owner?: string | null,
+};
+
+export type Lab_Serialize = {
+	id: string,
+	name: string,
+	owner: string | null,
+};
+
+/**  How recent one of the tracker's lists is. */
+export type ListCheck = ListCheck_Serialize | ListCheck_Deserialize;
+
+/**  How recent one of the tracker's lists is. */
+export type ListCheck_Deserialize = {
+	/**  When the list was last known to be up to date. */
+	updated?: WireTimestamp | null,
+	/**  Why the last check failed, if it did. */
+	error?: string | null,
+};
+
+/**  How recent one of the tracker's lists is. */
+export type ListCheck_Serialize = {
+	/**  When the list was last known to be up to date. */
+	updated: WireTimestamp | null,
+	/**  Why the last check failed, if it did. */
+	error: string | null,
+};
+
 export type MarkReadMode = "dwell_1500ms" | "immediate" | "manual";
+
+/**  What the tracker shows. */
+export type ModelTracker = ModelTracker_Serialize | ModelTracker_Deserialize;
+
+/**  What the tracker shows. */
+export type ModelTracker_Deserialize = {
+	labs: Lab_Deserialize[],
+	/**  The most solid first, then the one with the latest news. */
+	rumours: RatedRumour_Deserialize[],
+	/**  The newest first. */
+	released: ReleasedModel[],
+	rumour_check: ListCheck_Deserialize,
+	released_check: ListCheck_Deserialize,
+};
+
+/**  What the tracker shows. */
+export type ModelTracker_Serialize = {
+	labs: Lab_Serialize[],
+	/**  The most solid first, then the one with the latest news. */
+	rumours: RatedRumour_Serialize[],
+	/**  The newest first. */
+	released: ReleasedModel[],
+	rumour_check: ListCheck_Serialize,
+	released_check: ListCheck_Serialize,
+};
+
+/**  The model tracker checked its lists. */
+export type ModelsChecked = null;
 
 export type PollInterval = "off" | "5" | "15" | "30" | "60";
 
@@ -410,6 +505,22 @@ export type ProductFilter_Serialize = {
 	security_bulletin?: SecurityBulletin_Serialize,
 };
 
+export type RatedRumour = RatedRumour_Serialize | RatedRumour_Deserialize;
+
+export type RatedRumour_Deserialize = {
+	rating: RumourRating,
+	/**  The time it was expected by has passed. */
+	overdue: boolean,
+	stale: boolean,
+} & Rumour_Deserialize;
+
+export type RatedRumour_Serialize = {
+	rating: RumourRating,
+	/**  The time it was expected by has passed. */
+	overdue: boolean,
+	stale: boolean,
+} & Rumour_Serialize;
+
 export type Release = Release_Serialize | Release_Deserialize;
 
 export type ReleaseChannel = "stable" | "nightly" | "canary" | "alpha" | "beta" | "rc" | "preview" | "dev" | "prerelease";
@@ -502,6 +613,43 @@ export type Release_Serialize = {
 	content_hash: string,
 };
 
+/**  A model that its lab offers. */
+export type ReleasedModel = {
+	lab: string,
+	name: string,
+	released: string,
+	open_weights: boolean,
+	/**  Still being tried out, such as a beta. */
+	preview: boolean,
+	retired: boolean,
+};
+
+export type Rumour = Rumour_Serialize | Rumour_Deserialize;
+
+export type RumourRating = "confirmed" | "strong" | "likely" | "weak";
+
+export type Rumour_Deserialize = {
+	id: string,
+	lab: string,
+	name: string,
+	summary: string,
+	expected?: Expected_Deserialize | null,
+	/**  When someone last looked for news about it. */
+	checked: string,
+	evidence: Evidence[],
+};
+
+export type Rumour_Serialize = {
+	id: string,
+	lab: string,
+	name: string,
+	summary: string,
+	expected: Expected_Serialize | null,
+	/**  When someone last looked for news about it. */
+	checked: string,
+	evidence: Evidence[],
+};
+
 /**  A security section whose entries share one paragraph separated by line breaks. */
 export type SecurityBulletin = SecurityBulletin_Serialize | SecurityBulletin_Deserialize;
 
@@ -535,6 +683,7 @@ export type Settings_Deserialize = {
 	show_prereleases?: ShowPrereleases,
 	update_checks?: UpdateChecks,
 	tidy_notes?: Toggle,
+	track_models?: TrackModels,
 };
 
 export type Settings_Serialize = {
@@ -545,6 +694,7 @@ export type Settings_Serialize = {
 	show_prereleases: ShowPrereleases,
 	update_checks: UpdateChecks,
 	tidy_notes: Toggle,
+	track_models: TrackModels,
 };
 
 export type ShowPrereleases = "off" | "on";
@@ -726,6 +876,8 @@ export type TidySection_Serialize = {
 };
 
 export type Toggle = "on" | "off";
+
+export type TrackModels = "off" | "on";
 
 export type UnreadChanged = null;
 

@@ -59,6 +59,7 @@ The visual design is in [design-system.md](../design/design-system.md). More det
 | **2026-12-24** | 30 | **Formatting Notes in a Web Worker** | Markdown is parsed and code is coloured in a Web Worker with a deadline, and a note may only add a limited number of elements to the window. A note that takes too long or is too large is shown as plain text, so it cannot freeze the window, even when it is the note that opens at startup (section 3.4). |
 | **2026-12-24** | 31 | **GitHub Request Pacing** | Automatic checks of all followed `api.github.com` addresses together use at most half of GitHub's 60 requests an hour, so these sources can be checked less often than the user's setting (section 4.4). A manual refresh skips a GitHub source that was checked successfully less than 5 minutes ago. A host's request limit is remembered across restarts. An optional token for faster checks stays planned (section 8). |
 | **2026-12-24** | 32 | **Releases Beside the Code** | The source is public, so installers and update manifests are published as releases of `diffwire/diffwire`, and the updater reads **`https://github.com/diffwire/diffwire/releases/latest/download/latest.json`**. The publish job uses the workflow's own token with `contents: write`, so there is no `RELEASES_TOKEN`. It still waits for approval in the `release` environment. Changes where Decisions 16, 18 and 28 put releases. |
+| **2026-12-27** | 33 | **Model Tracker** | A Models page lists released models from **models.dev** and rumours from `data/rumours.json` on the `main` branch, without accounts or keys. Neither is an official source, so this extends Decision 3: the page says so, shows the evidence for each rumour, and stays off until the user turns it on. Ratings follow from the kind of evidence by fixed rules, never a percentage. Changes to the rumours are reviewed like code. The rules are in [Model tracker](model-tracker.md). |
 
 ---
 
@@ -101,10 +102,12 @@ The main commands are below; the generated contract lists them all.
 | `choose_catalog()`, `export_catalog(kind)` | Native dialogs run in Rust. Import reads files up to 4 MiB with categories nested up to 16 deep, and returns a validated catalog and counts by stable ID. Removals apply only to Replace. Cancel returns null for import or false for export. The webview receives no paths or filesystem permission. |
 | `visit()`, `get_settings()`, `set_settings(settings)` | Record the visit and return its predecessor for comparison with first_seen_at. Preferences include the Rust-derived read delay and single-key shortcut setting. |
 | `refresh_all(force)`, `refresh_source(id, force)`, `refresh_category(id, force)` | Share one service. Progress arrives by event. Processed rows do not measure new arrivals. |
+| `model_tracker()`, `refresh_models(force)` | Return the saved model lists, and update those that are due. The second does nothing while the tracker is off. It also runs after each poll. |
 | `open_link(url)` | Validate HTTPS in Rust and open through the opener plugin. No general shell or opener permission is exposed to the webview. |
 
 - `sync-event` carries a discriminated union of started, recently checked, checking, checked, failed and completed. Started lists only due sources. Recently checked says that a manual refresh skipped a GitHub source. A checked source can have a persisted error. Failed covers unfinished work.
 - `unread-changed` invalidates counts after read changes or successful checks. The UI queries fresh counts and ignores late responses. A refresh with new results offers Jump to newest to preserve reading position.
+- `models-checked` says that a model list was checked, so the window reads the tracker again.
 
 *Why this keeps cached notes always visible:* Errors (`Offline`, `BlockedByHost`, `RateLimited`, `ParseError`) only update `source_sync_state` (`last_checked_at`, `last_status`, `last_error`) and never delete or hide rows in `releases`.
 

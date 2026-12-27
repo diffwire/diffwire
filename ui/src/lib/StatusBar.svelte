@@ -56,7 +56,7 @@
     {#if nextCheck}
       <span class="footer-next">{nextCheck}</span>
     {/if}
-    {#if feed.page}
+    {#if feed.page && !lib.showingModels}
       <span class="footer-counts">
         {feedCount(feed.page.total, feed.page.unread)}
       </span>

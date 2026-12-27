@@ -55,6 +55,53 @@ it("keeps the space between two search words typed slowly", async () => {
   expect(input.value).toBe("");
 });
 
+it("makes the title bar about the models while they are open", async () => {
+  const at = "2026-12-27T11:00:00Z";
+  const status = () => document.querySelector("header > small")?.textContent!.trim();
+  const button = () => document.querySelector<HTMLButtonElement>("header > button.outline");
+  const refreshModels = vi.spyOn(lib, "refreshModels").mockResolvedValue();
+  const settings = (track_models: "on" | "off") =>
+    ({ settings: { track_models, theme: "dark" }, dwell_ms: null, onboarding_complete: true }) as typeof lib.prefs;
+  try {
+    lib.now = Date.parse("2026-12-27T12:00:00Z");
+    lib.filter = { ...all, source_id: "codex", search: "memory" };
+    lib.tracker = {
+      labs: [],
+      rumours: [],
+      released: [],
+      rumour_check: { updated: "2026-12-27T11:30:00Z", error: null },
+      released_check: { updated: at, error: null },
+    };
+    lib.prefs = settings("off");
+    lib.showingModels = true;
+    flushSync();
+    expect([status(), button()]).toEqual([undefined, null]);
+
+    lib.prefs = settings("on");
+    flushSync();
+    expect(status()).toBe("Checked 1 hr ago");
+    button()!.click();
+    expect(refreshModels).toHaveBeenCalledWith(true);
+    expect(lib.refresh).not.toHaveBeenCalled();
+
+    // The search belongs to the releases: it starts empty here, and goes back to all of them.
+    const input = document.querySelector<HTMLInputElement>(".search input")!;
+    expect(input.value).toBe("");
+    input.value = "memory";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(200);
+    flushSync();
+    expect(lib.showingModels).toBe(false);
+    expect(lib.filter).toEqual({ ...all, search: "memory" });
+    button()!.click();
+    expect(lib.refresh).toHaveBeenCalledWith(all);
+  } finally {
+    lib.showingModels = false;
+    lib.prefs = undefined;
+    lib.tracker = undefined;
+  }
+});
+
 it("opens links on a left or middle click only", () => {
   const open = vi.spyOn(lib, "open").mockReturnValue();
   const link = document.createElement("a");

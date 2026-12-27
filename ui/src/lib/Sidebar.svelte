@@ -9,6 +9,7 @@
   import Moon from "@lucide/svelte/icons/moon";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import Layers from "@lucide/svelte/icons/layers";
+  import Radar from "@lucide/svelte/icons/radar";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Snowflake from "@lucide/svelte/icons/snowflake";
   import { SvelteSet } from "svelte/reactivity";
@@ -77,6 +78,8 @@
   const collapsed = new SvelteSet<string>();
   let { light }: { light: boolean } = $props();
   let prefs = $derived(lib.prefs?.settings);
+  /** What the feed is limited to, while the feed is what is shown. */
+  let filter = $derived(lib.showingModels ? undefined : lib.filter);
 </script>
 
 {#snippet count(value?: number)}
@@ -120,13 +123,17 @@
     </Menu.Portal>
   </Menu.Root>
 {/snippet}
-{#snippet tree(parent: string | null)}
-  {#each lib.catalog.categories.filter((category) => category.parent === parent) as category (category.id)}
-    {@const children = lib.catalog.categories.some(
+{#snippet tree(parent: string | null, depth: number)}
+  {#each lib.usedCategories.filter((category) => category.parent === parent) as category (category.id)}
+    {@const children = lib.usedCategories.some(
       (child) => child.parent === category.id,
     )}
     {@const scope = { ...all, category_id: category.id }}
-    <div class="nav" class:active={lib.filter.category_id === category.id}>
+    <div
+      class="nav"
+      class:active={filter?.category_id === category.id}
+      style:padding-left={depth * 18 + "px"}
+    >
       {#if children}
         <button
           class="disclosure"
@@ -143,7 +150,7 @@
       {/if}
       <button
         class="choice"
-        aria-current={lib.filter.category_id === category.id}
+        aria-current={filter?.category_id === category.id}
         onkeydown={navigate}
         onclick={() => lib.show(scope)}
       >
@@ -154,17 +161,18 @@
       {@render refresh(scope, category.label, category)}
     </div>
     {#if children && !collapsed.has(category.id)}<div class="children">
-        {@render tree(category.id)}
+        {@render tree(category.id, depth + 1)}
       </div>{/if}
   {/each}
 {/snippet}
 <aside>
-  <nav oncontextmenu={context} aria-label="Release filters">
+  <nav oncontextmenu={context} aria-label="Releases and models">
     {#each [false, true] as unread}
       {@const active =
-        !lib.filter.source_id &&
-        !lib.filter.category_id &&
-        lib.filter.unread_only === unread}
+        !!filter &&
+        !filter.source_id &&
+        !filter.category_id &&
+        filter.unread_only === unread}
       <button
         class="nav"
         class:active
@@ -172,13 +180,25 @@
         onkeydown={navigate}
         onclick={() => lib.show({ ...all, unread_only: unread })}
       >
-        {#if unread}<Mail /> Unread{:else}<Inbox /> All releases{/if}{@render count(
+        {#if unread}<Mail /> Unread releases{:else}<Inbox /> All releases{/if}{@render count(
           lib.counts.total_unread,
         )}
       </button>
     {/each}
-    <h2>Categories</h2>
-    {@render tree(null)}
+    <h2>Tracker</h2>
+    <button
+      class="nav"
+      class:active={lib.showingModels}
+      aria-current={lib.showingModels}
+      onkeydown={navigate}
+      onclick={() => lib.openModels()}
+    >
+      <Radar /> Models
+    </button>
+    {#if lib.usedCategories.length}
+      <h2>Categories</h2>
+      {@render tree(null, 0)}
+    {/if}
     <h2>Sources</h2>
     {#each lib.catalog.sources.filter((source) => source.followed) as source (source.id)}
       {@const sync = lib.health.sources.find(
@@ -194,10 +214,10 @@
       ]
         .filter(Boolean)
         .join("\n")}
-      <div class="nav" class:active={lib.filter.source_id === source.id}>
+      <div class="nav" class:active={filter?.source_id === source.id}>
         <button
           class="choice"
-          aria-current={lib.filter.source_id === source.id}
+          aria-current={filter?.source_id === source.id}
           onkeydown={navigate}
           title={info}
           aria-label={info +

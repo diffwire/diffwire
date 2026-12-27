@@ -6,7 +6,7 @@ use rusqlite_migration::{M, Migrations};
 use std::path::Path;
 
 use std::sync::LazyLock;
-/// Every public version has run all 24 of these. Steps 11, 13, 15, 18, 19 and 21 also changed
+/// Every public version has run the first 24 of these. Steps 11, 13, 15, 18, 19 and 21 also changed
 /// the data of earlier private builds, which is no longer supported.
 static STEPS: LazyLock<Vec<M<'static>>> = LazyLock::new(|| {
     vec![
@@ -38,6 +38,7 @@ static STEPS: LazyLock<Vec<M<'static>>> = LazyLock::new(|| {
         M::up(include_str!("../migrations/022_ingestion_endpoint.sql")),
         M::up(include_str!("../migrations/023_release_content_index.sql")),
         M::up(include_str!("../migrations/024_host_cooldowns.sql")),
+        M::up(include_str!("../migrations/025_model_tracker.sql")),
     ]
 });
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| Migrations::from_slice(&STEPS));

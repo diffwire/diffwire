@@ -22,7 +22,7 @@ export function keyAction(event: KeyboardEvent, enabled: boolean) {
   if (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
-      target.closest("input,select,textarea,[role=menu],[role=separator]"))
+      target.closest("input,select,textarea,[role=menu],[role=listbox],[aria-haspopup=listbox],[role=separator]"))
   )
     return;
   if (event.key === "?") return enabled ? "shortcuts" : undefined;
@@ -108,6 +108,6 @@ export function paletteViewName(
   },
 ) {
   if (!filter.source_id && !filter.category_id)
-    return filter.unread_only ? "unread" : "all releases";
+    return filter.unread_only ? "unread releases" : "all releases";
   return title;
 }

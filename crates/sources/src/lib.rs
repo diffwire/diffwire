@@ -20,7 +20,7 @@ mod refresh;
 mod worker;
 
 use diffwire_core::SourceHealthStatus as Status;
-pub use refresh::{Error, Event, RefreshService};
+pub use refresh::{Error, Event, RefreshService, model_tracker};
 pub use worker::run_if_worker;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
