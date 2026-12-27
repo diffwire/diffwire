@@ -294,6 +294,8 @@ aside {
 nav {
   flex: 1;
   overflow: auto;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
 }
 .nav {
   width: 100%;
