@@ -1,6 +1,6 @@
 # The labs in the model tracker, in the order they are listed.
 #
-# id:    the lab's provider id on models.dev, also used in data/rumours.json
+# id:    the lab's provider id on models.dev, also used in rumours.json on the ci/rumours branch
 # owner: what models.dev calls the lab in `canonical_model_id`, where that differs from the id
 
 [[labs]]
