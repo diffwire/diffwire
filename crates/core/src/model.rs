@@ -578,6 +578,14 @@ text_enum! {
 
 text_enum! {
     #[derive(Default)]
+    ModelNotifications {
+        #[default] Off => "off",
+        On => "on",
+    }
+}
+
+text_enum! {
+    #[derive(Default)]
     Toggle {
         #[default] On => "on",
         Off => "off",
@@ -593,6 +601,7 @@ settings! {
     update_checks: UpdateChecks => "update_checks",
     tidy_notes: Toggle => "tidy_notes",
     track_models: TrackModels => "track_models",
+    model_notifications: ModelNotifications => "model_notifications",
 }
 
 text_enum! {

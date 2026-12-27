@@ -2,8 +2,8 @@ mod manage;
 mod update;
 use diffwire_core::{
     Catalog, DiscoverResult, FeedBound, FeedCursor, FeedFilter, FeedSnapshot, ModelTracker,
-    Release, Settings, SourceHealthStatus, SyncState, TidyNotes, UnreadCounts, WireTimestamp,
-    https_url, sync::Decision,
+    ModelWatch, Release, Settings, SourceHealthStatus, SyncState, TidyNotes, UnreadCounts,
+    WireTimestamp, https_url, sync::Decision,
 };
 use diffwire_sources::{Event as Progress, RefreshService};
 use diffwire_storage::Database;
@@ -445,6 +445,36 @@ async fn model_tracker(state: State<'_, AppState>) -> Response<ModelTracker> {
     .map_err(|error| failure("Could not open the saved models.", error))
 }
 
+#[tauri::command]
+async fn mark_all_model_changes_seen(through: String, state: State<'_, AppState>) -> Response<()> {
+    state
+        .query(move |db| db.mark_model_changes_seen(&through, None))
+        .await
+}
+
+#[tauri::command]
+async fn mark_model_changes_seen(
+    lab: String,
+    key: String,
+    through: String,
+    state: State<'_, AppState>,
+) -> Response<()> {
+    state
+        .query(move |db| db.mark_model_changes_seen(&through, Some((&lab, &key))))
+        .await
+}
+
+#[tauri::command]
+async fn set_model_watch(
+    watch: ModelWatch,
+    watching: bool,
+    state: State<'_, AppState>,
+) -> Response<()> {
+    state
+        .query(move |db| db.set_model_watch(&watch, watching))
+        .await
+}
+
 /// Update the model tracker, if it is on, and tell the window.
 pub async fn check_models(
     app: &AppHandle,
@@ -493,6 +523,9 @@ pub fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             refresh_category,
             refresh_source,
             model_tracker,
+            mark_all_model_changes_seen,
+            mark_model_changes_seen,
+            set_model_watch,
             refresh_models,
             update_state,
             check_for_updates,

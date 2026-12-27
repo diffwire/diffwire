@@ -34,4 +34,26 @@ A `denial` is shown but does not change the rating.
 
 ### When a rumour ends
 
-It disappears by itself once models.dev lists a model with the same name from the same lab. Capitals and punctuation don't matter, but "Gemini 4 Neon" is not "Gemini 4 Neon 2". Remove the entry afterwards. If the model came out under another name, or the rumour was wrong, remove it straight away.
+**Keep the entry when the model ships.** Leave its `id`, original `name`, evidence, summary and stated timing in place. If it shipped under another name, add `"released_as": "The published name"`. Otherwise leave that field out. Remove the entry if the rumour was wrong.
+
+The tracker looks for the same lab and either name in the full models.dev list. It tries `released_as` first. Capitals and punctuation don't matter, but "Gemini 4 Neon" and "Gemini 4 Neon 2" are different models.
+
+A match takes the rumour off the active list. The release keeps a story for each matching rumour, with the number of days from its earliest evidence to release if the evidence came first. After 12 months the release leaves the page and the rumour stays settled.
+
+## Release history by lab
+
+The last release is the latest dated entry up to today, even if it was more than a year ago. The tracker counts each release day once per lab. It uses the full saved list, including retired models. The reader takes the first date for copies with the same name and skips moving aliases with a separate “latest” word in the name or ID. Previews and variants released on separate days can still count separately. The tracker doesn't guess which names share a product line or version.
+
+The gap range needs at least nine distinct days in the past 24 months and four in the past 12 months, including both cutoffs and today (UTC). Sort the gaps between consecutive days in the 24-month window. For `n` gaps, interpolate at zero-based positions `(n - 1) / 4` and `3 * (n - 1) / 4`. Round the lower end down and the upper end up to whole days. This describes the middle half of past gaps. It gives no date for a future model.
+
+## Changes and watches
+
+Each list's first successful download sets a silent baseline. Turning tracking off keeps the lists, watches and history. Turning it back on starts a fresh silent baseline for each list, so news from the gap doesn't arrive all at once. A failed request leaves the previous list intact.
+
+The log keeps up to 200 changes for at most 90 days. It records new rumours, changes of rating or attributed timing, new denial links and releases dated today or up to 30 days ago. Use a stable rumour ID across edits. Rewording a summary or evidence, changing `checked`, reordering items, dropping a rumour, retiring a model or correcting its release date makes no entry.
+
+A release gets one entry even if several rumours settle together. A late name match can link an existing entry without making it new again. The database remembers the lab and normalised name of reported or removed releases after the log expires, so a returning model stays quiet.
+
+A watch can follow a lab or one model. A model watch follows the published name when a rumour settles. Each change starts unseen. Marking changes seen stops at the newest change ID the window had received.
+
+Desktop notifications are still pending. With `model_notifications` on (default off), the backend can claim one group of unseen changes from the latest refresh for models or labs watched at both refresh and claim time. A claim survives restart and leaves the seen state alone. A later refresh replaces any unclaimed group.

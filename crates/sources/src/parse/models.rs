@@ -1,7 +1,7 @@
 //! Reads the two lists of the model tracker.
 
 use crate::{Result, malformed};
-use diffwire_core::{Lab, ReleasedModel, Rumour, model_key};
+use diffwire_core::{Lab, ModelListing, Rumour, model_key};
 use jiff::civil::Date;
 use serde::{Deserialize, de::IgnoredAny};
 use serde_json::Value;
@@ -63,15 +63,15 @@ impl Model {
 
     /// Whether this name always means the newest version, which is listed as well.
     fn is_alias(&self) -> bool {
-        model_key(&self.name)
-            .split(' ')
-            .any(|word| word == "latest")
+        [&self.name, &self.id]
+            .iter()
+            .any(|value| model_key(value).split(' ').any(|word| word == "latest"))
     }
 }
 
 /// The models that these labs made. An entry that cannot be read is left out, and so is one
 /// without an exact date.
-pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
+pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ModelListing>> {
     let mut catalog: Catalog = serde_json::from_str(raw).map_err(malformed)?;
     // A provider dates a name by what it runs now, so the maker's own date comes first.
     let mut dates = HashMap::<_, Date>::new();
@@ -92,15 +92,18 @@ pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
             .models
             .into_values()
             .filter_map(Entry::read)
-            .filter(|model| !model.name.trim().is_empty() && model.is_by(lab) && !model.is_alias())
+            .filter(|model| model.is_by(lab) && !model.is_alias())
             .collect();
         // Snapshots and regional copies share a name. The first one is the release.
         models.sort_by(|a, b| (a.release_date, &a.id).cmp(&(b.release_date, &b.id)));
         let mut names = HashSet::new();
-        models.retain(|model| names.insert(model_key(&model.name)));
+        models.retain(|model| {
+            let key = model_key(&model.name);
+            !key.is_empty() && names.insert(key)
+        });
         found.extend(models.into_iter().map(|model| {
             let original = dates.get(&(lab.owner().to_owned(), model_key(&model.name)));
-            ReleasedModel {
+            ModelListing {
                 lab: lab.id.clone(),
                 released: original.copied().unwrap_or(model.release_date),
                 open_weights: model.open_weights,
@@ -198,9 +201,10 @@ mod tests {
     }
 
     #[test]
-    fn blank_names_are_ignored() {
+    fn blank_names_and_latest_ids_are_ignored() {
         let raw = r#"{"providers":{"acme":{"models":{
             "blank":{"id":"blank","name":"  ","release_date":"2026-11-03"},
+            "alias":{"id":"acme-latest","name":"Colour","release_date":"2026-11-04"},
             "named":{"id":"named","name":"Acme 1","release_date":"2026-11-03"}
         }}}}"#;
         let labs = [Lab {

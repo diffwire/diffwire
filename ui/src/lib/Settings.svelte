@@ -12,7 +12,7 @@
     ["catalog", "Sources & categories"],
     ["shortcuts", "Keyboard shortcuts"],
   ] as const;
-  type GeneralKey = Exclude<keyof Settings, "single_keys">;
+  type GeneralKey = Exclude<keyof Settings, "single_keys" | "model_notifications">;
   const choices = {
     poll_interval_minutes: {
       label: "Poll while running",

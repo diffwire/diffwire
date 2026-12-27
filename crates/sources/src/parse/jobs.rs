@@ -6,7 +6,7 @@ use super::{
     models, pages, tidy,
 };
 use crate::{Failure, Result, malformed, worker::MAX_REPLY_BYTES};
-use diffwire_core::{ArticleExpansion, Lab, Release, ReleasedModel, Rumour, Source, TidyNotes};
+use diffwire_core::{ArticleExpansion, Lab, ModelListing, Release, Rumour, Source, TidyNotes};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -64,7 +64,7 @@ jobs! {
     InspectFeed => Option<FeedSummary>,
     InspectPage => PageSummary,
     TidyNote => TidyNotes,
-    ReadReleasedModels => Vec<ReleasedModel>,
+    ReadReleasedModels => Vec<ModelListing>,
     ReadRumours => Vec<Rumour>,
     #[cfg(test)]
     Fault => String,
@@ -285,7 +285,7 @@ pub struct ReadReleasedModels {
 }
 
 impl Run for ReadReleasedModels {
-    fn run(self) -> Result<Vec<ReleasedModel>> {
+    fn run(self) -> Result<Vec<ModelListing>> {
         models::released(&self.raw, &self.labs)
     }
 }

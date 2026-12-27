@@ -12,6 +12,8 @@ import type { ModelTracker_Serialize as ModelTracker, Settings_Serialize as Sett
 const model = (change: Partial<ReleasedModel> = {}): ReleasedModel => ({
   lab: "acme",
   name: "Acme 2",
+  key: "acme 2",
+  stories: [],
   released: "2026-12-21",
   open_weights: false,
   preview: false,
@@ -20,6 +22,10 @@ const model = (change: Partial<ReleasedModel> = {}): ReleasedModel => ({
 });
 const at = "2026-12-27T11:00:00Z";
 const tracker = (): ModelTracker => ({
+  rhythms: {},
+  changes: [],
+  watches: [],
+  model_notifications: "off",
   labs: [
     { id: "acme", name: "Acme", owner: null },
     { id: "orbit", name: "Orbit", owner: null },
@@ -30,6 +36,8 @@ const tracker = (): ModelTracker => ({
       id: "acme-3",
       lab: "acme",
       name: "Acme 3",
+      key: "acme 3",
+      released_as: null,
       summary: "The next one.",
       expected: { text: "Next week", who: "Jo", by: "2026-12-20" },
       checked: "2026-12-26",
@@ -61,6 +69,7 @@ function open(track: Settings["track_models"] = "on") {
       update_checks: "automatic",
       tidy_notes: "on",
       track_models: track,
+      model_notifications: "off",
     },
   };
   component = mount(Models, { target: document.body });

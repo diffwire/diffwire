@@ -134,6 +134,7 @@ beforeEach(() => {
       update_checks: "automatic",
       tidy_notes: "on",
       track_models: "off",
+      model_notifications: "off",
     },
   };
   lib.filter = {

@@ -31,6 +31,9 @@ export const commands = {
 	refreshCategory: (id: string, force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_category", { id, force }, options)),
 	refreshSource: (id: string, force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_source", { id, force }, options)),
 	modelTracker: (options?: InvokeOptions) => typedError<ModelTracker_Serialize, CommandError_Serialize>(__TAURI_INVOKE("model_tracker", undefined, options)),
+	markAllModelChangesSeen: (through: string, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("mark_all_model_changes_seen", { through }, options)),
+	markModelChangesSeen: (lab: string, key: string, through: string, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("mark_model_changes_seen", { lab, key, through }, options)),
+	setModelWatch: (watch: ModelWatch_Deserialize, watching: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("set_model_watch", { watch, watching }, options)),
 	refreshModels: (force: boolean, options?: InvokeOptions) => typedError<null, CommandError_Serialize>(__TAURI_INVOKE("refresh_models", { force }, options)),
 	updateState: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize>("update_state", undefined, options),
 	/** A manual check; unlike background checks, failures are reported. */
@@ -326,6 +329,18 @@ export type ImportMode = "Merge" | "Replace";
 
 export type Lab = Lab_Serialize | Lab_Deserialize;
 
+export type LabRhythm = LabRhythm_Serialize | LabRhythm_Deserialize;
+
+export type LabRhythm_Deserialize = {
+	last_release: string,
+	gaps?: ReleaseGaps | null,
+};
+
+export type LabRhythm_Serialize = {
+	last_release: string,
+	gaps: ReleaseGaps | null,
+};
+
 export type Lab_Deserialize = {
 	id: string,
 	name: string,
@@ -359,6 +374,57 @@ export type ListCheck_Serialize = {
 
 export type MarkReadMode = "dwell_1500ms" | "immediate" | "manual";
 
+export type ModelChange = ModelChange_Serialize | ModelChange_Deserialize;
+
+export type ModelChangeKind = ModelChangeKind_Serialize | ModelChangeKind_Deserialize;
+
+export type ModelChangeKind_Deserialize = { kind: "new_rumour" } | { kind: "rating_changed"; from: RumourRating; to: RumourRating } | { kind: "timing_changed"; from?: Expected_Deserialize | null; to?: Expected_Deserialize | null } | { kind: "new_denial"; evidence: Evidence } | { kind: "released"; rumour_ids: string[] };
+
+export type ModelChangeKind_Serialize = { kind: "new_rumour" } | { kind: "rating_changed"; from: RumourRating; to: RumourRating } | { kind: "timing_changed"; from: Expected_Serialize | null; to: Expected_Serialize | null } | { kind: "new_denial"; evidence: Evidence } | { kind: "released"; rumour_ids: string[] };
+
+export type ModelChange_Deserialize = {
+	/**  Increasing insertion id. Pass the newest visible id when marking changes seen. */
+	id: string,
+	at: WireTimestamp,
+	lab: string,
+	key: string,
+	name: string,
+	seen: boolean,
+} & ModelChangeKind_Deserialize;
+
+export type ModelChange_Serialize = {
+	/**  Increasing insertion id. Pass the newest visible id when marking changes seen. */
+	id: string,
+	at: WireTimestamp,
+	lab: string,
+	key: string,
+	name: string,
+	seen: boolean,
+} & ModelChangeKind_Serialize;
+
+/**  A model that its lab offers. */
+export type ModelListing = {
+	lab: string,
+	name: string,
+	released: string,
+	open_weights: boolean,
+	/**  Still being tried out, such as a beta. */
+	preview: boolean,
+	retired: boolean,
+};
+
+export type ModelNotifications = "off" | "on";
+
+export type ModelStory = ModelStory_Serialize | ModelStory_Deserialize;
+
+export type ModelStory_Deserialize = {
+	days_to_release?: number | null,
+} & Rumour_Deserialize;
+
+export type ModelStory_Serialize = {
+	days_to_release: number | null,
+} & Rumour_Serialize;
+
 /**  What the tracker shows. */
 export type ModelTracker = ModelTracker_Serialize | ModelTracker_Deserialize;
 
@@ -368,7 +434,13 @@ export type ModelTracker_Deserialize = {
 	/**  The most solid first, then the one with the latest news. */
 	rumours: RatedRumour_Deserialize[],
 	/**  The newest first. */
-	released: ReleasedModel[],
+	released: ReleasedModel_Deserialize[],
+	/**  By lab id, for labs with at least one dated release. */
+	rhythms: { [key in string]: LabRhythm_Deserialize },
+	/**  Newest first. */
+	changes: ModelChange_Deserialize[],
+	watches: ModelWatch_Deserialize[],
+	model_notifications: ModelNotifications,
 	rumour_check: ListCheck_Deserialize,
 	released_check: ListCheck_Deserialize,
 };
@@ -379,9 +451,29 @@ export type ModelTracker_Serialize = {
 	/**  The most solid first, then the one with the latest news. */
 	rumours: RatedRumour_Serialize[],
 	/**  The newest first. */
-	released: ReleasedModel[],
+	released: ReleasedModel_Serialize[],
+	/**  By lab id, for labs with at least one dated release. */
+	rhythms: { [key in string]: LabRhythm_Serialize },
+	/**  Newest first. */
+	changes: ModelChange_Serialize[],
+	watches: ModelWatch_Serialize[],
+	model_notifications: ModelNotifications,
 	rumour_check: ListCheck_Serialize,
 	released_check: ListCheck_Serialize,
+};
+
+export type ModelWatch = ModelWatch_Serialize | ModelWatch_Deserialize;
+
+export type ModelWatch_Deserialize = {
+	lab: string,
+	/**  None watches the whole lab. */
+	key?: string | null,
+};
+
+export type ModelWatch_Serialize = {
+	lab: string,
+	/**  None watches the whole lab. */
+	key: string | null,
 };
 
 /**  The model tracker checked its lists. */
@@ -508,6 +600,7 @@ export type ProductFilter_Serialize = {
 export type RatedRumour = RatedRumour_Serialize | RatedRumour_Deserialize;
 
 export type RatedRumour_Deserialize = {
+	key: string,
 	rating: RumourRating,
 	/**  The time it was expected by has passed. */
 	overdue: boolean,
@@ -515,6 +608,7 @@ export type RatedRumour_Deserialize = {
 } & Rumour_Deserialize;
 
 export type RatedRumour_Serialize = {
+	key: string,
 	rating: RumourRating,
 	/**  The time it was expected by has passed. */
 	overdue: boolean,
@@ -539,6 +633,13 @@ export type ReleaseDetail_Serialize = {
 	release: Release_Serialize,
 	official: boolean,
 	tidy: TidyNotes_Serialize,
+};
+
+/**  The middle half of historical gaps in days. */
+export type ReleaseGaps = {
+	count: number,
+	low: number,
+	high: number,
 };
 
 export type ReleaseSummary = ReleaseSummary_Serialize | ReleaseSummary_Deserialize;
@@ -613,16 +714,17 @@ export type Release_Serialize = {
 	content_hash: string,
 };
 
-/**  A model that its lab offers. */
-export type ReleasedModel = {
-	lab: string,
-	name: string,
-	released: string,
-	open_weights: boolean,
-	/**  Still being tried out, such as a beta. */
-	preview: boolean,
-	retired: boolean,
-};
+export type ReleasedModel = ReleasedModel_Serialize | ReleasedModel_Deserialize;
+
+export type ReleasedModel_Deserialize = {
+	key: string,
+	stories: ModelStory_Deserialize[],
+} & ModelListing;
+
+export type ReleasedModel_Serialize = {
+	key: string,
+	stories: ModelStory_Serialize[],
+} & ModelListing;
 
 export type Rumour = Rumour_Serialize | Rumour_Deserialize;
 
@@ -632,6 +734,8 @@ export type Rumour_Deserialize = {
 	id: string,
 	lab: string,
 	name: string,
+	/**  The actual name, if it shipped under another one. */
+	released_as?: string | null,
 	summary: string,
 	expected?: Expected_Deserialize | null,
 	/**  When someone last looked for news about it. */
@@ -643,6 +747,8 @@ export type Rumour_Serialize = {
 	id: string,
 	lab: string,
 	name: string,
+	/**  The actual name, if it shipped under another one. */
+	released_as: string | null,
 	summary: string,
 	expected: Expected_Serialize | null,
 	/**  When someone last looked for news about it. */
@@ -684,6 +790,7 @@ export type Settings_Deserialize = {
 	update_checks?: UpdateChecks,
 	tidy_notes?: Toggle,
 	track_models?: TrackModels,
+	model_notifications?: ModelNotifications,
 };
 
 export type Settings_Serialize = {
@@ -695,6 +802,7 @@ export type Settings_Serialize = {
 	update_checks: UpdateChecks,
 	tidy_notes: Toggle,
 	track_models: TrackModels,
+	model_notifications: ModelNotifications,
 };
 
 export type ShowPrereleases = "off" | "on";

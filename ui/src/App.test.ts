@@ -69,6 +69,10 @@ it("makes the title bar about the models while they are open", async () => {
       labs: [],
       rumours: [],
       released: [],
+      rhythms: {},
+      changes: [],
+      watches: [],
+      model_notifications: "off",
       rumour_check: { updated: "2026-12-27T11:30:00Z", error: null },
       released_check: { updated: at, error: null },
     };

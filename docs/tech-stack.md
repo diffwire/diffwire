@@ -102,7 +102,9 @@ The main commands are below; the generated contract lists them all.
 | `choose_catalog()`, `export_catalog(kind)` | Native dialogs run in Rust. Import reads files up to 4 MiB with categories nested up to 16 deep, and returns a validated catalog and counts by stable ID. Removals apply only to Replace. Cancel returns null for import or false for export. The webview receives no paths or filesystem permission. |
 | `visit()`, `get_settings()`, `set_settings(settings)` | Record the visit and return its predecessor for comparison with first_seen_at. Preferences include the Rust-derived read delay and single-key shortcut setting. |
 | `refresh_all(force)`, `refresh_source(id, force)`, `refresh_category(id, force)` | Share one service. Progress arrives by event. Processed rows do not measure new arrivals. |
-| `model_tracker()`, `refresh_models(force)` | Return the saved model lists, and update those that are due. The second does nothing while the tracker is off. It also runs after each poll. |
+| `model_tracker()`, `refresh_models(force)` | Return the saved model lists, stories, lab history, changes and watches, and update the lists that are due. The second does nothing while the tracker is off. It also runs after each poll. |
+| `mark_all_model_changes_seen(through)`, `mark_model_changes_seen(lab, key, through)` | Mark all changes or one model's changes seen through the newest decimal-string change ID the window received. |
+| `set_model_watch(watch, watching)` | Start or stop watching a lab and model key. A null key watches the entire lab. |
 | `open_link(url)` | Validate HTTPS in Rust and open through the opener plugin. No general shell or opener permission is exposed to the webview. |
 
 - `sync-event` carries a discriminated union of started, recently checked, checking, checked, failed and completed. Started lists only due sources. Recently checked says that a manual refresh skipped a GitHub source. A checked source can have a persisted error. Failed covers unfinished work.
