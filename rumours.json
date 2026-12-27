@@ -1,0 +1,331 @@
+{
+  "rumours": [
+    {
+      "id": "grok-4-8",
+      "lab": "xai",
+      "name": "Grok 4.8",
+      "summary": "Elon Musk says it will use a 1.8 trillion parameter model that is still in training. Earlier dates he gave have slipped.",
+      "expected": {
+        "text": "At least a beta shortly after Christmas",
+        "who": "Elon Musk",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Elon Musk",
+          "text": "“Will release at least a beta version of it shortly after Christmas.”",
+          "date": "2026-12-24",
+          "url": "https://x.com/elonmusk/status/2136222634945790377"
+        },
+        {
+          "kind": "official",
+          "who": "Elon Musk",
+          "text": "Had said it would be released the week of 21 December, using a smaller model.",
+          "date": "2026-12-18",
+          "url": "https://x.com/elonmusk/status/2133743338071212488"
+        }
+      ]
+    },
+    {
+      "id": "grok-4-9",
+      "lab": "xai",
+      "name": "Grok 4.9",
+      "summary": "Elon Musk named it as the model after Grok 4.8. The model he planned to use for it has since become Grok 4.8, so the January timing he gave may no longer hold.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Elon Musk",
+          "text": "Said a 1.8T model would be released in about three or four weeks as Grok 4.9.",
+          "date": "2026-12-18",
+          "url": "https://x.com/elonmusk/status/2133743338071212488"
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-3-sol",
+      "lab": "openai",
+      "name": "GPT-6.3 Sol",
+      "summary": "Leakers say OpenAI is testing a new Sol model with partners. OpenAI has not announced it, and the name is a guess.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "AiBattle, via TestingCatalog",
+          "text": "Said on 26 December that a new Sol model is being tested with partners, and called it GPT-6.3 Sol.",
+          "date": "2026-12-27",
+          "url": "https://www.testingcatalog.com/openai-reportedly-tests-new-sol-model-with-selected-partners/"
+        },
+        {
+          "kind": "claim",
+          "who": "Dzy, via LobeBase",
+          "text": "Listed “GPT-6.3 Sol” on 8 December in a ranking of models said to be in quiet testing.",
+          "date": "2026-12-27",
+          "url": "https://lobebase.com/upcoming/gpt-6.3-sol"
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-3-luna",
+      "lab": "openai",
+      "name": "GPT-6.3 Luna",
+      "summary": "One leaker says partners have had early access to a version of it. OpenAI has not announced it, and the name is a guess.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "TokenGremlin, via TestingCatalog",
+          "text": "Said partners got early access to a “GPT-6.3 Luna variant” on 17 December.",
+          "date": "2026-12-27",
+          "url": "https://www.testingcatalog.com/openai-reportedly-tests-new-sol-model-with-selected-partners/"
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-neon-2",
+      "lab": "google",
+      "name": "Gemini 4 Neon 2",
+      "summary": "A model ID with this name is listed in Google Cloud’s quotas. Google has not announced it.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "sighting",
+          "who": "Nexpo and AiBattle, via OfficeChai",
+          "text": "“gemini-4-neon-2-qcd” is listed on the Vertex AI quotas page.",
+          "date": "2026-12-23",
+          "url": "https://officechai.com/ai/google-could-be-preparing-to-release-gemini-4-neon-2-x-users-say/"
+        },
+        {
+          "kind": "claim",
+          "who": "Mikel Echeve",
+          "text": "Posted a screenshot of the Gemini app offering “Neon 2 Early Access”.",
+          "date": "2026-12-23",
+          "url": "https://x.com/MikelEcheve/status/2135709054609887641"
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-hydrogen-fast",
+      "lab": "google",
+      "name": "Gemini 4 Hydrogen Fast",
+      "summary": "A model ID with this name was spotted in Google Cloud’s quotas. Google has not announced it, and it may ship under another name.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "sighting",
+          "who": "Stats Wire, via TestingCatalog",
+          "text": "A screenshot of Google Cloud quota records shows “gemini-4-hydrogen-fast-qcd”.",
+          "date": "2026-12-27",
+          "url": "https://www.testingcatalog.com/google-testers-spot-gemini-4-neon-routing-and-hydrogen-fast/"
+        }
+      ]
+    },
+    {
+      "id": "glm-5-5",
+      "lab": "zai",
+      "name": "GLM-5.5",
+      "summary": "Reported to be a much larger model than GLM-5.4, and to have missed a November release. Z.ai has said a larger model is coming, without naming it.",
+      "expected": {
+        "text": "First quarter of 2027 or later",
+        "who": "Reuters",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "report",
+          "who": "Reuters",
+          "text": "Two unnamed sources say it was planned for November and could slip to the first quarter of 2027 or later.",
+          "date": "2026-11-26",
+          "url": "https://www.reuters.com/world/china/us-chip-curbs-distillation-crackdown-threaten-chinese-ai-model-development-2026-11-26/"
+        },
+        {
+          "kind": "report",
+          "who": "Yicai",
+          "text": "Z.ai’s management is expected to launch it in December, with about 3 trillion parameters.",
+          "date": "2026-11-23",
+          "url": "https://www.yicai.com/news/103450247.html"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v5",
+      "lab": "deepseek",
+      "name": "DeepSeek V5",
+      "summary": "Said to be planned for training on Huawei chips in 2027. A DeepSeek team lead has denied that a release is close.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "denial",
+          "who": "Cui Tianyi of DeepSeek, via AIbase",
+          "text": "Rejected rumours that V4.2 or V5 was about to be released.",
+          "date": "2026-12-07",
+          "url": "https://news.aibase.com/flash/194298781686720836"
+        },
+        {
+          "kind": "report",
+          "who": "Chinese press, via TrendForce",
+          "text": "Industry sources say V5 will mainly be trained on Huawei’s Ascend 950 chips, in 2027.",
+          "date": "2026-11-03",
+          "url": "https://www.trendforce.com/news/2026/11/03/news-deepseek-v5-could-complete-training-on-huawei-ascend-950-in-2027-moving-beyond-inference/"
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-krypton",
+      "lab": "google",
+      "name": "Gemini 4 Krypton",
+      "summary": "The name is in a test file in someone’s personal code, not in anything Google has published.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "Penchan",
+          "text": "Found “gemini-4-krypton” in a personal repository whose author signs with a google.com address.",
+          "date": "2026-12-07",
+          "url": "https://penchan.co/en/ai/gemini/gemini-4-krypton/"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-super",
+      "lab": "nvidia",
+      "name": "Nemotron 4 Super",
+      "summary": "The first of NVIDIA’s Nemotron 4 family of open models, for coding and other long-running work.",
+      "expected": {
+        "text": "Early 2027",
+        "who": "NVIDIA",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "NVIDIA",
+          "text": "Announced as the first Nemotron 4 model, “coming in early 2027”.",
+          "date": "2026-12-01",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries/"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-ultra",
+      "lab": "nvidia",
+      "name": "Nemotron 4 Ultra",
+      "summary": "One of two open models that NVIDIA says will follow Nemotron 4 Super.",
+      "expected": {
+        "text": "After Nemotron 4 Super",
+        "who": "NVIDIA",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "NVIDIA",
+          "text": "Said that Ultra and Lightning models will follow Nemotron 4 Super.",
+          "date": "2026-12-01",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries/"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-lightning",
+      "lab": "nvidia",
+      "name": "Nemotron 4 Lightning",
+      "summary": "One of two open models that NVIDIA says will follow Nemotron 4 Super.",
+      "expected": {
+        "text": "After Nemotron 4 Super",
+        "who": "NVIDIA",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "NVIDIA",
+          "text": "Said that Ultra and Lightning models will follow Nemotron 4 Super.",
+          "date": "2026-12-01",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries/"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-1-pro",
+      "lab": "deepseek",
+      "name": "DeepSeek V4.1 Pro",
+      "summary": "The larger companion to V4.1 Flash, which DeepSeek mentioned when it released that model. It has given no date.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "DeepSeek",
+          "text": "Said that V4.1 Flash would stand in for V4 Pro “until V4.1-Pro launches”.",
+          "date": "2026-09-10",
+          "url": "https://api-docs.deepseek.com/news/news260910/"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-flash",
+      "lab": "alibaba",
+      "name": "Qwen4 Flash",
+      "summary": "A faster and cheaper model in Alibaba’s Qwen4 family. Qwen4 Max is already out.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Alibaba, photographed by KOCPC",
+          "text": "A slide on stage at its cloud conference listed Qwen4 Max, Flash, Plus and 27B as “Coming Soon”.",
+          "date": "2026-09-22",
+          "url": "https://www.kocpc.com.tw/archives/669790"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-plus",
+      "lab": "alibaba",
+      "name": "Qwen4 Plus",
+      "summary": "A mid-range model in Alibaba’s Qwen4 family. Qwen4 Max is already out.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Alibaba, photographed by KOCPC",
+          "text": "A slide on stage at its cloud conference listed Qwen4 Max, Flash, Plus and 27B as “Coming Soon”.",
+          "date": "2026-09-22",
+          "url": "https://www.kocpc.com.tw/archives/669790"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-27b",
+      "lab": "alibaba",
+      "name": "Qwen4 27B",
+      "summary": "The Qwen4 model that Alibaba plans for running on your own computer.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Alibaba, photographed by KOCPC",
+          "text": "A slide on stage at its cloud conference listed Qwen4 Max, Flash, Plus and 27B as “Coming Soon”.",
+          "date": "2026-09-22",
+          "url": "https://www.kocpc.com.tw/archives/669790"
+        }
+      ]
+    }
+  ]
+}
