@@ -1,6 +1,6 @@
 //! Keeps the model tracker's two lists up to date.
 
-use super::{Error, RefreshService, Result};
+use super::{Error, RefreshService, Result, save_cooldowns};
 use crate::{
     Failure, lock,
     parse::{Job, ReadReleasedModels, ReadRumours},
@@ -68,17 +68,18 @@ pub fn model_tracker(db: &Database, at: Timestamp) -> Result<ModelTracker> {
 impl RefreshService {
     /// Update the lists that are due. Does nothing while the tracker is off. Returns whether
     /// anything was checked.
-    pub async fn refresh_models(&self, force: bool, at: Timestamp) -> Result<bool> {
-        self.refresh_lists(&Addresses::bundled()?, force, at).await
+    pub async fn refresh_models(&self, force: bool) -> Result<bool> {
+        self.refresh_lists(&Addresses::bundled()?, force, Timestamp::now)
+            .await
     }
 
     async fn refresh_lists(
         &self,
         addresses: &Addresses,
         force: bool,
-        at: Timestamp,
+        now: impl Fn() -> Timestamp + Copy + Send + 'static,
     ) -> Result<bool> {
-        // A second request waits, and then finds that the lists are fresh.
+        // A second request waits, and then checks freshness against when the first finished.
         let _running = self.models.lock().await;
         let labs = Lab::bundled()?;
         let (released, rumours) = tokio::join!(
@@ -87,14 +88,14 @@ impl RefreshService {
                 &addresses.released,
                 |raw| ReadReleasedModels { raw, labs },
                 force,
-                at,
+                now,
             ),
             self.update_list(
                 TrackerList::Rumours,
                 &addresses.rumours,
                 |raw| ReadRumours { raw },
                 force,
-                at,
+                now,
             ),
         );
         Ok(released? | rumours?)
@@ -106,12 +107,13 @@ impl RefreshService {
         url: &Url,
         job: impl FnOnce(Arc<str>) -> J,
         force: bool,
-        at: Timestamp,
+        now: impl Fn() -> Timestamp + Copy + Send + 'static,
     ) -> Result<bool>
     where
         J: Job<Reply = Vec<T>>,
         T: Serialize + DeserializeOwned + Send + 'static,
     {
+        let at = now();
         let db = self.db.clone();
         let (settings, check) = spawn_blocking(move || {
             let db = lock(&db);
@@ -137,14 +139,21 @@ impl RefreshService {
             Ok::<_, Failure>(Some((items, page.cache)))
         }
         .await;
-        let db = self.db.clone();
+        let (db, cooldowns) = (self.db.clone(), self.client.cooldowns.clone());
         spawn_blocking(move || {
             let mut db = lock(&db);
-            match result {
-                Ok(Some((items, cache))) => db.save_tracker_items(list, &items, &cache, READER, at),
-                Ok(None) => db.save_tracker_check(list, at, None),
-                Err(failure) => db.save_tracker_check(list, at, Some(&failure.message)),
+            let done = now();
+            let saved = match result {
+                Ok(Some((items, cache))) => {
+                    db.save_tracker_items(list, &items, &cache, READER, done)
+                }
+                Ok(None) => db.save_tracker_check(list, done, None),
+                Err(failure) => db.save_tracker_check(list, done, Some(&failure.message)),
+            };
+            if let Err(error) = save_cooldowns(&mut db, &cooldowns, done) {
+                tracing::warn!(%error, "Could not save the request limits");
             }
+            saved
         })
         .await??;
         Ok(true)
@@ -217,7 +226,7 @@ mod tests {
         let lists = addresses(&server);
         assert!(
             !service
-                .refresh_lists(&lists, true, minute(0))
+                .refresh_lists(&lists, true, || minute(0))
                 .await
                 .unwrap()
         );
@@ -241,13 +250,13 @@ mod tests {
         serve(&server, "/rumours", etag(RUMOURS.into())).await;
         assert!(
             service
-                .refresh_lists(&lists, false, minute(0))
+                .refresh_lists(&lists, false, || minute(0))
                 .await
                 .unwrap()
         );
         assert!(
             !service
-                .refresh_lists(&lists, false, minute(14))
+                .refresh_lists(&lists, false, || minute(14))
                 .await
                 .unwrap()
         );
@@ -268,7 +277,7 @@ mod tests {
         serve(&server, "/models", Response::new(404)).await;
         assert!(
             service
-                .refresh_lists(&lists, false, minute(15))
+                .refresh_lists(&lists, false, || minute(15))
                 .await
                 .unwrap()
         );
@@ -284,12 +293,56 @@ mod tests {
         serve(&server, "/rumours", Response::new(304)).await;
         assert!(
             service
-                .refresh_lists(&lists, true, minute(16))
+                .refresh_lists(&lists, true, || minute(16))
                 .await
                 .unwrap()
         );
         let tracker = shown(&service, minute(16));
         assert!(tracker.rumours.is_empty());
         assert_eq!(tracker.released_check, good(16));
+    }
+
+    #[tokio::test]
+    async fn waiting_refresh_sees_completion_time_and_persists_cooldowns() {
+        let server = MockServer::start().await;
+        let (service, lists) = (service(TrackModels::On), addresses(&server));
+        let delay = std::time::Duration::from_millis(40);
+        Mock::given(path("/models"))
+            .respond_with(
+                Response::new(200)
+                    .set_body_string(models("Neon"))
+                    .set_delay(delay),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(path("/rumours"))
+            .respond_with(
+                Response::new(429)
+                    .insert_header("retry-after", "120")
+                    .set_delay(delay),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let base = minute(0);
+        let started = std::time::Instant::now();
+        // Speed up the clock so the 40 ms request exceeds the 15 s manual debounce.
+        let fast_clock = move || {
+            let scaled = started.elapsed().as_millis() as i64;
+            base + SignedDuration::from_secs(scaled)
+        };
+        let (first, second) = tokio::join!(
+            service.refresh_lists(&lists, true, fast_clock),
+            service.refresh_lists(&lists, true, fast_clock),
+        );
+        assert!(first.unwrap() ^ second.unwrap());
+        assert!(
+            lock(&service.db)
+                .cooldowns()
+                .unwrap()
+                .contains_key("127.0.0.1")
+        );
     }
 }

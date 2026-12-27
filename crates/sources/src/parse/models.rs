@@ -1,7 +1,7 @@
 //! Reads the two lists of the model tracker.
 
-use crate::{malformed, Result};
-use diffwire_core::{model_key, Lab, ReleasedModel, Rumour};
+use crate::{Result, malformed};
+use diffwire_core::{Lab, ReleasedModel, Rumour, model_key};
 use jiff::civil::Date;
 use serde::Deserialize;
 use serde_json::Value;

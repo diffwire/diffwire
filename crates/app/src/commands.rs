@@ -451,10 +451,7 @@ pub async fn check_models(
     state: &AppState,
     force: bool,
 ) -> Result<(), diffwire_sources::Error> {
-    if state
-        .refresh
-        .refresh_models(force, Timestamp::now())
-        .await?
+    if state.refresh.refresh_models(force).await?
         && let Err(error) = ModelsChecked.emit(app)
     {
         tracing::warn!(%error, "Model notification failed");

@@ -150,9 +150,9 @@ fn start(app: &tauri::App, path: &Path) -> Result<(), Box<dyn std::error::Error>
                         {
                             tracing::warn!(%error,"Poll failed");
                         }
-                    }
-                    if let Err(error) = commands::check_models(handle, &state, false).await {
-                        tracing::warn!(%error, "Could not update the models");
+                        if let Err(error) = commands::check_models(handle, &state, false).await {
+                            tracing::warn!(%error, "Could not update the models");
+                        }
                     }
                     commands::tidy_when_idle(&state).await;
                 }

@@ -2,6 +2,7 @@ use crate::{
     Database, HttpCache, Result,
     db::{optional_stamp, stamp},
 };
+use diffwire_core::{MAX_MESSAGE_BYTES, shorten};
 use jiff::Timestamp;
 use rusqlite::{OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
@@ -98,6 +99,7 @@ impl Database {
         at: Timestamp,
         error: Option<&str>,
     ) -> Result<()> {
+        let error = error.map(|error| shorten(error.to_owned(), MAX_MESSAGE_BYTES));
         self.0
             .prepare_cached(
                 "INSERT INTO tracker_lists(name,checked_at,success_at,error)
@@ -107,5 +109,51 @@ impl Database {
             )?
             .execute(params![list.name(), stamp(at), error])?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use diffwire_core::Catalog;
+
+    fn at(minute: i64) -> Timestamp {
+        "2026-12-27T00:00:00Z".parse::<Timestamp>().unwrap()
+            + jiff::SignedDuration::from_mins(minute)
+    }
+
+    #[test]
+    fn tracker_checks_keep_saved_items_on_error_and_shorten_long_messages() {
+        let catalog = Catalog {
+            categories: Vec::new(),
+            sources: Vec::new(),
+        };
+        let mut db = Database::in_memory(&catalog, at(0)).unwrap();
+        let cache = HttpCache {
+            etag: Some("\"1\"".into()),
+            last_modified: None,
+        };
+        db.save_tracker_items(TrackerList::Rumours, &["a"], &cache, "0.1.0", at(1))
+            .unwrap();
+        let long = "x".repeat(MAX_MESSAGE_BYTES + 200);
+        db.save_tracker_check(TrackerList::Rumours, at(2), Some(&long))
+            .unwrap();
+        let check = db.tracker_check(TrackerList::Rumours).unwrap();
+        assert_eq!(check.checked_at, Some(at(2)));
+        assert_eq!(check.success_at, Some(at(1)));
+        assert_eq!(
+            check.error.as_deref().map(str::len),
+            Some(MAX_MESSAGE_BYTES)
+        );
+        assert_eq!(
+            db.tracker_items::<String>(TrackerList::Rumours).unwrap(),
+            ["a"]
+        );
+
+        db.save_tracker_check(TrackerList::Rumours, at(3), None)
+            .unwrap();
+        let check = db.tracker_check(TrackerList::Rumours).unwrap();
+        assert_eq!(check.success_at, Some(at(3)));
+        assert_eq!(check.error, None);
     }
 }
