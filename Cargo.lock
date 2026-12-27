@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "diffwire-app"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "diffwire-core",
  "diffwire-sources",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "diffwire-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "serde",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "diffwire-release"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "base64 0.23.1",
  "jiff",
@@ -863,7 +863,7 @@ dependencies = [
 
 [[package]]
 name = "diffwire-sources"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ammonia",
  "diffwire-core",
@@ -898,7 +898,7 @@ dependencies = [
 
 [[package]]
 name = "diffwire-storage"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "diffwire-core",
  "hex",
