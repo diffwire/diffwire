@@ -29,6 +29,30 @@
       ]
     },
     {
+      "id": "gpt-6-3-sol",
+      "lab": "openai",
+      "name": "GPT-6.3 Sol",
+      "summary": "Leakers say OpenAI is testing a new Sol model with partners. OpenAI has not announced it, and the name is a guess.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "AiBattle, via TestingCatalog",
+          "text": "Said on 26 December that a new Sol model is being tested with partners, and called it GPT-6.3 Sol.",
+          "date": "2026-12-27",
+          "url": "https://www.testingcatalog.com/openai-reportedly-tests-new-sol-model-with-selected-partners/"
+        },
+        {
+          "kind": "claim",
+          "who": "Dzy, via LobeBase",
+          "text": "Listed “GPT-6.3 Sol” on 8 December in a ranking of models said to be in quiet testing.",
+          "date": "2026-12-27",
+          "url": "https://lobebase.com/upcoming/gpt-6.3-sol"
+        }
+      ]
+    },
+    {
       "id": "gemini-4-neon-2",
       "lab": "google",
       "name": "Gemini 4 Neon 2",
