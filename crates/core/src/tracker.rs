@@ -137,14 +137,23 @@ impl Rumour {
 
     /// Whether the app can show it.
     pub fn is_valid(&self) -> bool {
-        ![&self.id, &self.name, &self.summary]
-            .iter()
-            .any(|text| text.trim().is_empty())
-            && !self.evidence.is_empty()
+        let nonempty = |text: &str| !text.trim().is_empty();
+        let mut links = HashSet::new();
+        nonempty(&self.id)
+            && nonempty(&self.lab)
+            && nonempty(&self.name)
+            && nonempty(&self.summary)
             && self
-                .evidence
-                .iter()
-                .all(|item| https_url(&item.url).is_ok())
+                .expected
+                .as_ref()
+                .is_none_or(|expected| nonempty(&expected.text) && nonempty(&expected.who))
+            && !self.evidence.is_empty()
+            && self.evidence.iter().all(|item| {
+                nonempty(&item.who)
+                    && nonempty(&item.text)
+                    && https_url(&item.url).is_ok()
+                    && links.insert(item.url.as_str())
+            })
     }
 }
 

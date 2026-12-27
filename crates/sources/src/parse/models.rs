@@ -1,11 +1,11 @@
 //! Reads the two lists of the model tracker.
 
-use crate::{Result, malformed};
-use diffwire_core::{Lab, ReleasedModel, Rumour, model_key};
+use crate::{malformed, Result};
+use diffwire_core::{model_key, Lab, ReleasedModel, Rumour};
 use jiff::civil::Date;
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Deserialize)]
 struct Provider {
@@ -67,11 +67,13 @@ pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
             .models
             .into_values()
             .filter_map(|model| serde_json::from_value(model).ok())
-            .filter(|model: &Model| model.is_by(lab) && !model.is_alias())
+            .filter(|model: &Model| {
+                !model.name.trim().is_empty() && model.is_by(lab) && !model.is_alias()
+            })
             .collect();
         // Snapshots and regional copies share a name. The first one is the release.
         models.sort_by(|a, b| (a.release_date, &a.id).cmp(&(b.release_date, &b.id)));
-        let mut names = std::collections::HashSet::new();
+        let mut names = HashSet::new();
         models.retain(|model| names.insert(model_key(&model.name)));
         found.extend(models.into_iter().map(|model| {
             let cost = model.cost.as_ref();
@@ -82,8 +84,12 @@ pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
                     .limit
                     .and_then(|limit| limit.context)
                     .filter(|tokens| *tokens > 0),
-                input_price: cost.and_then(|cost| cost.input),
-                output_price: cost.and_then(|cost| cost.output),
+                input_price: cost
+                    .and_then(|cost| cost.input)
+                    .filter(|price| *price >= 0.0),
+                output_price: cost
+                    .and_then(|cost| cost.output)
+                    .filter(|price| *price >= 0.0),
                 open_weights: model.open_weights,
                 preview: matches!(model.status.as_deref(), Some("alpha" | "beta")),
                 retired: model.status.as_deref() == Some("deprecated"),
@@ -104,11 +110,12 @@ pub fn rumours(raw: &str) -> Result<Vec<Rumour>> {
         rumours: Vec<Value>,
     }
     let file: File = serde_json::from_str(raw).map_err(malformed)?;
+    let mut ids = HashSet::new();
     Ok(file
         .rumours
         .into_iter()
-        .filter_map(|rumour| serde_json::from_value(rumour).ok())
-        .filter(Rumour::is_valid)
+        .filter_map(|rumour| serde_json::from_value::<Rumour>(rumour).ok())
+        .filter(|rumour| rumour.is_valid() && ids.insert(rumour.id.clone()))
         .collect())
 }
 
@@ -165,12 +172,41 @@ mod tests {
             {"id":"b","lab":"acme","name":"Acme 4","summary":"S","expected":null,"checked":"2026-12-01",
              "evidence":[{"kind":"telepathy","who":"W","text":"T","date":"2026-12-01","url":"https://example.org/"}]},
             {"id":"c","lab":"acme","name":"Acme 5","summary":"S","expected":null,"checked":"2026-12-01",
-             "evidence":[{"kind":"claim","who":"W","text":"T","date":"2026-12-01","url":"http://example.org/"}]}
+             "evidence":[{"kind":"claim","who":"W","text":"T","date":"2026-12-01","url":"http://example.org/"}]},
+            {"id":"a","lab":"acme","name":"Duplicate ID","summary":"S","expected":null,"checked":"2026-12-01",
+             "evidence":[{"kind":"claim","who":"W","text":"T","date":"2026-12-01","url":"https://example.org/dup"}]},
+            {"id":"d","lab":"acme","name":"Duplicate Link","summary":"S","expected":null,"checked":"2026-12-01",
+             "evidence":[
+                {"kind":"claim","who":"W","text":"T","date":"2026-12-01","url":"https://example.org/same"},
+                {"kind":"claim","who":"W2","text":"T2","date":"2026-12-01","url":"https://example.org/same"}
+             ]},
+            {"id":"e","lab":"acme","name":"Blank Evidence","summary":"S","expected":null,"checked":"2026-12-01",
+             "evidence":[{"kind":"claim","who":" ","text":"T","date":"2026-12-01","url":"https://example.org/blank"}]}
         ]}"#;
         let names: Vec<_> = (rumours(raw).unwrap().into_iter())
             .map(|rumour| rumour.name)
             .collect();
         assert_eq!(names, ["Acme 3"]);
         assert!(rumours("<html>").is_err());
+    }
+
+    #[test]
+    fn blank_names_and_negative_prices_are_ignored() {
+        let raw = r#"{"acme":{"models":{
+            "blank":{"id":"blank","name":"  ","release_date":"2026-11-03"},
+            "neg":{"id":"neg","name":"Acme Neg","release_date":"2026-11-03","cost":{"input":-1.0,"output":2.0}}
+        }}}"#;
+        let labs = [Lab {
+            id: "acme".into(),
+            name: "Acme".into(),
+            owner: None,
+        }];
+        let models = released(raw, &labs).unwrap();
+        assert_eq!(models.len(), 1);
+        assert_eq!(models[0].name, "Acme Neg");
+        assert_eq!(
+            (models[0].input_price, models[0].output_price),
+            (None, Some(2.0))
+        );
     }
 }
