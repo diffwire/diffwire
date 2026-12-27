@@ -223,6 +223,9 @@ nav h2,
   gap: 0;
   margin-left: 6px;
 }
+.controls.ml-auto {
+  margin-left: auto;
+}
 .controls button {
   width: 42px;
   height: 49px;
