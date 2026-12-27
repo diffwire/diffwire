@@ -9,8 +9,8 @@ import Palette from "./Palette.svelte";
 it("formats view names for palette actions", () => {
   expect(paletteViewName("All releases", all)).toBe("all releases");
   expect(
-    paletteViewName("Unread", { ...all, unread_only: true }),
-  ).toBe("unread");
+    paletteViewName("Unread releases", { ...all, unread_only: true }),
+  ).toBe("unread releases");
   expect(
     paletteViewName("AI", { ...all, category_id: "ai" }),
   ).toBe("AI");

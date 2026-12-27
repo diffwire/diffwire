@@ -1587,7 +1587,14 @@ mark {
   line-height: 26px;
   font-weight: 600;
 }
-.models-page h2:not(:first-child) {
+.released-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.released-head:not(:first-child) {
   margin-top: 32px;
 }
 .models-page h3 {

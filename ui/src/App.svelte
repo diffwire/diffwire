@@ -33,11 +33,16 @@
   let search = $state<HTMLInputElement>();
   let query = $state("");
   const applySearch = debounce((value) => {
-    if (query === value && (value.trim() || null) !== lib.filter.search)
-      lib.show({ ...lib.filter, search: value.trim() || null }, false);
+    const search = value.trim() || null;
+    if (query !== value) return;
+    // The models have no search of their own: this one leaves them for all the releases.
+    if (lib.showingModels) {
+      if (search) lib.show({ ...all, search }, false);
+    } else if (search !== lib.filter.search)
+      lib.show({ ...lib.filter, search }, false);
   });
   $effect(() => {
-    const applied = lib.filter.search ?? "";
+    const applied = lib.showingModels ? "" : lib.filter.search ?? "";
     // Keep the space someone just typed between two words.
     if (untrack(() => query).trim() !== applied) query = applied;
   });
@@ -139,13 +144,30 @@
   );
   let maximized = $state(false);
   let source = $derived(lib.sources.get(feed.current?.source_id ?? ""));
-  let statusText = $derived(
-    checkStatus(
-      progress.pending.length,
-      progress.total,
-      lib.health.checked,
-      lib.now,
-    ),
+  /** What the header's status and Refresh button act on: the models or every source. */
+  let checks = $derived(
+    lib.showingModels
+      ? {
+          shown: lib.prefs?.settings.track_models === "on",
+          checked: lib.modelsChecked,
+          busy: lib.checkingModels,
+          text: lib.checkingModels
+            ? "Checking…"
+            : checkStatus(0, 0, lib.modelsChecked, lib.now),
+          refresh: () => lib.refreshModels(true),
+        }
+      : {
+          shown: true,
+          checked: lib.health.checked,
+          busy: !!progress.pending.length,
+          text: checkStatus(
+            progress.pending.length,
+            progress.total,
+            lib.health.checked,
+            lib.now,
+          ),
+          refresh: () => lib.refresh(all),
+        },
   );
   $effect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
@@ -211,7 +233,7 @@
     if (action === "escape") {
       if (lib.showingModels) {
         if (target === search) {
-          query = lib.filter.search ?? "";
+          query = "";
           search?.blur();
         }
         return;
@@ -324,21 +346,19 @@
         <kbd>Ctrl K</kbd>
       </button>
     </div>
-    <small
-      class="ml-auto"
-      title={"Last checked " + exact(lib.health.checked)}
-    >
-      {statusText}
-    </small>
-    <button
-      class="outline"
-      onclick={() => lib.refresh(all)}
-      disabled={!!progress.pending.length}
-    >
-      <RefreshCw class={progress.pending.length ? "spin" : ""} /> Refresh
-    </button>
+    {#if checks.shown}
+      <small class="ml-auto" title={"Last checked " + exact(checks.checked)}>
+        {checks.text}
+      </small>
+      <button class="outline" onclick={checks.refresh} disabled={checks.busy}>
+        <RefreshCw class={checks.busy ? "spin" : ""} /> Refresh
+      </button>
+    {/if}
   {/if}
-  <div class="controls" class:ml-auto={lib.needsOnboarding}>
+  <div
+    class="controls"
+    class:ml-auto={lib.needsOnboarding || !checks.shown}
+  >
     <button
       title="Minimize"
       aria-label="Minimize"

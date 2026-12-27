@@ -1,6 +1,7 @@
 import { tick } from "svelte";
 import { checkNoteLink, type LinkCheckResult } from "./links";
 import { productTiles } from "./tiles";
+import { olderTimestamp } from "./models";
 import {
   commands,
   events,
@@ -262,6 +263,15 @@ class Library {
   tracker = $state<ModelTracker>();
   private modelChecks = $state(0);
   checkingModels = $derived(this.modelChecks > 0);
+  /** When both model lists were last up to date. */
+  modelsChecked = $derived(
+    this.tracker?.rumour_check.updated && this.tracker.released_check.updated
+      ? olderTimestamp(
+          this.tracker.rumour_check.updated,
+          this.tracker.released_check.updated,
+        )
+      : null,
+  );
   changed = $state(false);
   error = $state("");
   notice = $state("");
@@ -297,7 +307,7 @@ class Library {
       ? "Models"
       : this.sources.get(this.filter.source_id ?? "")?.name ??
         this.categories.get(this.filter.category_id ?? "")?.label ??
-        (this.filter.unread_only ? "Unread" : "All releases"),
+        (this.filter.unread_only ? "Unread releases" : "All releases"),
   );
   countRequest = 0;
   healthRequest = 0;

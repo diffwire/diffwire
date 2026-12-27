@@ -108,6 +108,6 @@ export function paletteViewName(
   },
 ) {
   if (!filter.source_id && !filter.category_id)
-    return filter.unread_only ? "unread" : "all releases";
+    return filter.unread_only ? "unread releases" : "all releases";
   return title;
 }

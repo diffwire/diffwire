@@ -162,7 +162,7 @@
   {/each}
 {/snippet}
 <aside>
-  <nav oncontextmenu={context} aria-label="Release filters">
+  <nav oncontextmenu={context} aria-label="Releases and models">
     {#each [false, true] as unread}
       {@const active =
         !!filter &&
@@ -176,11 +176,12 @@
         onkeydown={navigate}
         onclick={() => lib.show({ ...all, unread_only: unread })}
       >
-        {#if unread}<Mail /> Unread{:else}<Inbox /> All releases{/if}{@render count(
+        {#if unread}<Mail /> Unread releases{:else}<Inbox /> All releases{/if}{@render count(
           lib.counts.total_unread,
         )}
       </button>
     {/each}
+    <h2>Tracker</h2>
     <button
       class="nav"
       class:active={lib.showingModels}

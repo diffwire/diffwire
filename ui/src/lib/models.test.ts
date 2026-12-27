@@ -95,7 +95,7 @@ it("says what it will contact before it is turned on", () => {
 });
 
 it("shows how solid a rumour is in words as well, with its evidence", () => {
-  const text = open();
+  open();
   const rumour = document.querySelector(".rumours > li")!;
   expect(rumour.querySelectorAll(".meter .filled")).toHaveLength(4);
   expect(rumour.textContent).toContain("Confirmed");
@@ -109,7 +109,6 @@ it("shows how solid a rumour is in words as well, with its evidence", () => {
     "https://www.example.org/post",
   ]);
   expect(rumour.querySelector("time")!.title).toBe("13 Dec 2026");
-  expect(text()).toContain("Checked 1 hr ago");
 });
 
 it("lists releases with their date, and only the chosen lab's", () => {

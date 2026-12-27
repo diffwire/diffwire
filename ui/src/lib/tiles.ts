@@ -21,7 +21,7 @@ export function productTiles(sources: readonly Pick<Source, "id" | "name">[]) {
     left.id < right.id ? -1 : left.id > right.id ? 1 : 0,
   );
   for (const { id, name } of ordered) {
-    const [first, second] = name.trim().toUpperCase().split(/\s+/);
+    const [first, second] = name.trim().toUpperCase().split(/\s+(?:[^\p{L}\p{N}\s]+\s+)*/u);
     const initials = Array.from(first)[0] + (Array.from(second ?? "")[0] ?? "");
     const group = groups.get(initials) ?? [];
     group.push({ id, suffix: Array.from(second ?? first).slice(1) });

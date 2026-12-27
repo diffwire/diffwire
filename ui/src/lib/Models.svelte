@@ -1,16 +1,13 @@
 <script lang="ts">
   import Radar from "@lucide/svelte/icons/radar";
-  import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import { library as lib } from "./state.svelte";
   import { productTiles } from "./tiles";
-  import { exact, relative } from "./format";
   import {
     allLabs,
     byMonth,
     listedLabs,
     longDay,
-    olderTimestamp,
     price,
     ratings,
     shortDay,
@@ -36,16 +33,6 @@
     items.filter((item) => !lab || item.lab === lab);
   let rumours = $derived(shown(tracker?.rumours));
   let months = $derived(byMonth(shown(tracker?.released)));
-  /** When both lists were last up to date. */
-  let checked = $derived(
-    tracker?.rumour_check.updated && tracker.released_check.updated
-      ? olderTimestamp(
-          tracker.rumour_check.updated,
-          tracker.released_check.updated,
-        )
-      : null,
-  );
-  let ago = $derived(checked && relative(checked, lib.now));
 </script>
 
 {#snippet tile(id: string)}
@@ -88,11 +75,6 @@
           </button>
         {/each}
       </div>
-      {#if ago}
-        <small title={"Last checked " + exact(checked)}>
-          Checked {ago}{ago === "just now" ? "" : " ago"}
-        </small>
-      {/if}
       <select
         aria-label="Lab"
         value={lab}
@@ -102,14 +84,6 @@
         {#each labs as { id, name } (id)}<option value={id}>{name}</option
           >{/each}
       </select>
-      <button
-        title="Refresh models"
-        aria-label="Refresh models"
-        disabled={lib.checkingModels}
-        onclick={() => lib.refreshModels(true)}
-      >
-        <RefreshCw class={lib.checkingModels ? "spin" : ""} />
-      </button>
     {/if}
   </div>
   {#if !lib.prefs}
@@ -211,7 +185,10 @@
           </ul>
         {/if}
         {#if view !== "rumoured"}
-          <h2>Released</h2>
+          <div class="released-head">
+            <h2>Released</h2>
+            <small>Prices in US dollars per million tokens</small>
+          </div>
           {@render outdated(tracker?.released_check, "the released models")}
           {#each months as { label, models } (label)}
             <h3 class="month">{label}</h3>
@@ -256,7 +233,7 @@
             Released in the last 12 months, according to
             <a href="https://models.dev" title="https://models.dev"
               >models.dev</a
-            >, a community list. Prices are in US dollars per million tokens.
+            >, a community list.
           </p>
         {/if}
       </div>
