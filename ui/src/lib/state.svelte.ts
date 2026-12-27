@@ -260,7 +260,8 @@ class Library {
   /** The model tracker is open instead of the releases, which keep their filter. */
   showingModels = $state(false);
   tracker = $state<ModelTracker>();
-  checkingModels = $state(false);
+  private modelChecks = $state(0);
+  checkingModels = $derived(this.modelChecks > 0);
   changed = $state(false);
   error = $state("");
   notice = $state("");
@@ -300,6 +301,7 @@ class Library {
   );
   countRequest = 0;
   healthRequest = 0;
+  modelsRequest = 0;
 
   notify(message: string) {
     clearTimeout(this.noticeTimer);
@@ -433,17 +435,20 @@ class Library {
     }
   }
   async loadModels() {
-    this.tracker = await request(commands.modelTracker());
+    const sequence = ++this.modelsRequest;
+    const value = await request(commands.modelTracker());
+    if (sequence === this.modelsRequest) this.tracker = value;
   }
   /** Does nothing while the tracker is off. */
   async refreshModels(force: boolean) {
-    this.checkingModels = true;
+    if (this.prefs && this.prefs.settings.track_models !== "on") return;
+    this.modelChecks++;
     try {
       await request(commands.refreshModels(force));
     } catch (error) {
       this.report(error);
     } finally {
-      this.checkingModels = false;
+      this.modelChecks--;
     }
   }
   openModels() {
@@ -611,7 +616,8 @@ class Library {
     };
     if (before.poll_interval_minutes !== saved.poll_interval_minutes)
       this.status().catch(this.report);
-    if (before.track_models !== saved.track_models) this.refreshModels(true);
+    if (before.track_models !== saved.track_models && saved.track_models === "on")
+      this.refreshModels(true);
     if (before.show_prereleases !== saved.show_prereleases) {
       this.count().catch(this.report);
       this.reload().catch(this.report);

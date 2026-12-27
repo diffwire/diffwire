@@ -4,11 +4,13 @@
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import { library as lib } from "./state.svelte";
   import { productTiles } from "./tiles";
-  import { relative } from "./format";
+  import { exact, relative } from "./format";
   import {
+    allLabs,
     byMonth,
     listedLabs,
     longDay,
+    olderTimestamp,
     price,
     ratings,
     shortDay,
@@ -22,13 +24,14 @@
   const views = { all: "All", rumoured: "Rumoured", released: "Released" };
   let view = $state<keyof typeof views>("all");
   let chosen = $state("");
+  let knownLabs = $derived(tracker ? allLabs(tracker) : []);
   let labs = $derived(tracker ? listedLabs(tracker) : []);
   // The chosen lab may have left the list since.
   let lab = $derived(labs.some(({ id }) => id === chosen) ? chosen : "");
   let names = $derived(
-    new Map(tracker?.labs.map(({ id, name }) => [id, name]) ?? []),
+    new Map(knownLabs.map(({ id, name }) => [id, name])),
   );
-  let tiles = $derived(productTiles(tracker?.labs ?? []));
+  let tiles = $derived(productTiles(knownLabs));
   let shown = <T extends { lab: string }>(items: T[] = []) =>
     items.filter((item) => !lab || item.lab === lab);
   let rumours = $derived(shown(tracker?.rumours));
@@ -36,7 +39,10 @@
   /** When both lists were last up to date. */
   let checked = $derived(
     tracker?.rumour_check.updated && tracker.released_check.updated
-      ? [tracker.rumour_check.updated, tracker.released_check.updated].sort()[0]
+      ? olderTimestamp(
+          tracker.rumour_check.updated,
+          tracker.released_check.updated,
+        )
       : null,
   );
   let ago = $derived(checked && relative(checked, lib.now));
@@ -83,7 +89,9 @@
         {/each}
       </div>
       {#if ago}
-        <small>Checked {ago}{ago === "just now" ? "" : " ago"}</small>
+        <small title={"Last checked " + exact(checked)}>
+          Checked {ago}{ago === "just now" ? "" : " ago"}
+        </small>
       {/if}
       <select
         aria-label="Lab"
@@ -170,13 +178,17 @@
                 <ul class="evidence" aria-label="Evidence">
                   {#each rumour.evidence as item (item.url)}
                     <li>
-                      <time datetime={item.date}>{shortDay(item.date)}</time>
+                      <time datetime={item.date} title={longDay(item.date)}
+                        >{shortDay(item.date)}</time
+                      >
                       <span>
                         {#if item.kind === "denial"}<span class="badge channel"
                             >Denied</span
                           >
                         {/if}<strong>{item.who}</strong>: {item.text}
-                        <a href={item.url}>{website(item.url)}</a>
+                        <a href={item.url} title={item.url}
+                          >{website(item.url)}</a
+                        >
                       </span>
                     </li>
                   {/each}
@@ -204,7 +216,7 @@
           {#each months as { label, models } (label)}
             <h3 class="month">{label}</h3>
             <ul class="released">
-              {#each models as model (model.lab + model.name)}
+              {#each models as model (`${model.lab}\0${model.name}`)}
                 <li>
                   <time datetime={model.released}
                     >{shortDay(model.released)}</time
@@ -222,12 +234,12 @@
                       >{/if}
                   </span>
                   <small class="context" title="Context window">
-                      {#if tokens(model.context)}{tokens(model.context)}
-                        <span class="wide">context</span>{/if}
-                    </small>
-                    <small class="price" title="US dollars per million tokens">
-                      {price(model)}
-                    </small>
+                    {#if tokens(model.context)}{tokens(model.context)}
+                      <span class="wide">context</span>{/if}
+                  </small>
+                  <small class="price" title="US dollars per million tokens">
+                    {price(model)}
+                  </small>
                 </li>
               {/each}
             </ul>
@@ -242,8 +254,9 @@
           {/each}
           <p class="models-source">
             Released in the last 12 months, according to
-            <a href="https://models.dev">models.dev</a>, a community list. Prices
-            are in US dollars per million tokens.
+            <a href="https://models.dev" title="https://models.dev"
+              >models.dev</a
+            >, a community list. Prices are in US dollars per million tokens.
           </p>
         {/if}
       </div>

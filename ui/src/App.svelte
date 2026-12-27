@@ -209,6 +209,13 @@
     if (!action) return;
     const { target } = event;
     if (action === "escape") {
+      if (lib.showingModels) {
+        if (target === search) {
+          query = lib.filter.search ?? "";
+          search?.blur();
+        }
+        return;
+      }
       if (query || target === search) {
         clear();
         search?.blur();

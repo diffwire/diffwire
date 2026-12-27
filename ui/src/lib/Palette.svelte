@@ -45,16 +45,20 @@
         icon: RefreshCw,
         run: () => lib.refresh(all),
       },
-      {
-        group: "Actions",
-        label: "Refresh " + view,
-        hint: "R",
-        icon: RefreshCw,
-        run: () =>
-          lib.showingModels
-            ? lib.refreshModels(true)
-            : lib.refresh(lib.filter),
-      },
+      ...(lib.showingModels && lib.prefs?.settings.track_models !== "on"
+        ? []
+        : [
+            {
+              group: "Actions",
+              label: "Refresh " + view,
+              hint: "R",
+              icon: RefreshCw,
+              run: () =>
+                lib.showingModels
+                  ? lib.refreshModels(true)
+                  : lib.refresh(lib.filter),
+            },
+          ]),
       ...(lib.showingModels
         ? []
         : [

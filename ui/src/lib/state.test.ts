@@ -411,4 +411,69 @@ describe("the open view", () => {
     });
     library.error = "";
   });
+
+  it("refreshes models only when tracking is on and tracks overlapping checks", async () => {
+    let finishFirst!: () => void;
+    let finishSecond!: () => void;
+    const refresh = vi
+      .spyOn(commands, "refreshModels")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishFirst = () => resolve(ok(null)))),
+      )
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishSecond = () => resolve(ok(null)))),
+      );
+    vi.spyOn(commands, "setSettings").mockImplementation(async (value) =>
+      ok({
+        dwell_ms: 1500,
+        onboarding_complete: true,
+        settings: { ...settings, ...value },
+      }),
+    );
+
+    await library.refreshModels(true);
+    expect(refresh).not.toHaveBeenCalled();
+
+    library.save({ track_models: "on" });
+    await library.settingsQueue;
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(library.checkingModels).toBe(true);
+
+    const second = library.refreshModels(true);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    finishFirst();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(library.checkingModels).toBe(true);
+
+    finishSecond();
+    await second;
+    expect(library.checkingModels).toBe(false);
+
+    library.save({ track_models: "off" });
+    await library.settingsQueue;
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores out-of-order model tracker loads", async () => {
+    const empty = (error: string | null) => ({
+      labs: [],
+      rumours: [],
+      released: [],
+      rumour_check: { updated: null, error },
+      released_check: { updated: null, error: null },
+    });
+    let finishOlder!: () => void;
+    vi.spyOn(commands, "modelTracker")
+      .mockImplementationOnce(
+        () => new Promise((resolve) => (finishOlder = () => resolve(ok(empty("stale"))))),
+      )
+      .mockResolvedValueOnce(ok(empty("fresh")));
+    const older = library.loadModels();
+    await library.loadModels();
+    finishOlder();
+    await older;
+    expect(library.tracker?.rumour_check.error).toBe("fresh");
+    library.tracker = undefined;
+  });
 });

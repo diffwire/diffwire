@@ -86,12 +86,29 @@ export function price(model: ReleasedModel) {
   return `${dollars(input_price)} in · ${dollars(output_price)} out`;
 }
 
+/** Labs from the bundled list plus any unknown lab IDs present in fetched items. */
+export function allLabs(tracker: ModelTracker) {
+  const known = new Set(tracker.labs.map((lab) => lab.id));
+  const extra: { id: string; name: string }[] = [];
+  for (const item of [...tracker.rumours, ...tracker.released]) {
+    if (!known.has(item.lab)) {
+      known.add(item.lab);
+      extra.push({ id: item.lab, name: item.lab });
+    }
+  }
+  return [...tracker.labs, ...extra];
+}
+
 /** Only the labs that have something to show. */
 export function listedLabs(tracker: ModelTracker) {
   const used = new Set(
     [...tracker.rumours, ...tracker.released].map((item) => item.lab),
   );
-  return tracker.labs.filter((lab) => used.has(lab.id));
+  return allLabs(tracker).filter((lab) => used.has(lab.id));
+}
+
+export function olderTimestamp(left: string, right: string) {
+  return Date.parse(left) <= Date.parse(right) ? left : right;
 }
 
 export function website(url: string) {

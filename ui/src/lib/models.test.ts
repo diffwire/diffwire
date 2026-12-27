@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import Models from "./Models.svelte";
-import { byMonth, price, tokens, type ReleasedModel } from "./models";
+import {
+  byMonth,
+  olderTimestamp,
+  price,
+  tokens,
+  type ReleasedModel,
+} from "./models";
 import { library as lib } from "./state.svelte";
 import type { ModelTracker_Serialize as ModelTracker, Settings_Serialize as Settings } from "./bindings";
 
@@ -97,7 +103,12 @@ it("shows how solid a rumour is in words as well, with its evidence", () => {
   expect(rumour.textContent).toContain("Overdue");
   expect(rumour.textContent).toContain("Denied");
   const link = rumour.querySelector("a")!;
-  expect([link.href, link.textContent]).toEqual(["https://www.example.org/post", "example.org"]);
+  expect([link.href, link.textContent, link.title]).toEqual([
+    "https://www.example.org/post",
+    "example.org",
+    "https://www.example.org/post",
+  ]);
+  expect(rumour.querySelector("time")!.title).toBe("13 Dec 2026");
   expect(text()).toContain("Checked 1 hr ago");
 });
 
@@ -152,4 +163,21 @@ it("groups by month and shortens numbers", () => {
   expect(price(model({ input_price: 0.075, output_price: 0.3 }))).toBe("$0.075 in · $0.30 out");
   expect(price(model({ input_price: 0, output_price: 0 }))).toBe("Free");
   expect(price(model({ output_price: null }))).toBeNull();
+  expect(
+    olderTimestamp("2026-12-27T11:00:00.5Z", "2026-12-27T11:00:00Z"),
+  ).toBe("2026-12-27T11:00:00Z");
+});
+
+it("handles a rumour from a lab not yet in the bundled list", () => {
+  const base = tracker();
+  lib.tracker = {
+    ...base,
+    rumours: [{ ...base.rumours[0], id: "nova-1", lab: "nova", name: "Nova 1" }],
+  };
+  const text = open();
+  expect(text()).toContain("Nova 1");
+  expect(document.querySelector(".rumour-head small")!.textContent).toBe("nova");
+  expect(document.querySelector(".rumour-head .tile")!.textContent!.trim()).toBe("N");
+  const select = document.querySelector("select")!;
+  expect([...select.options].map((option) => option.value)).toContain("nova");
 });
