@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Every released model, by maker and by provider. See https://models.dev.
 pub const MODELS_URL: &str = "https://models.dev/catalog.json";
-/// `data/rumours.json` as it is on this repository's main branch.
+/// The list on this repository's `ci/rumours` branch, which a workflow keeps up to date.
 pub const RUMOURS_URL: &str =
-    "https://raw.githubusercontent.com/diffwire/diffwire/main/data/rumours.json";
+    "https://raw.githubusercontent.com/diffwire/diffwire/ci/rumours/rumours.json";
 
 /// How long the tracker lists a released model.
 const RELEASED_MONTHS: i64 = 12;
@@ -662,37 +662,5 @@ mod tests {
             .map(|item| &item.model.name)
             .collect();
         assert_eq!(names, ["New A", "New B", "Year"]);
-    }
-
-    /// The checks an edit to the published file must pass. The app skips an entry that fails.
-    #[test]
-    fn the_published_rumours_are_complete() {
-        #[derive(Deserialize)]
-        struct File {
-            rumours: Vec<Rumour>,
-        }
-        let file: File = serde_json::from_str(include_str!("../../../data/rumours.json")).unwrap();
-        let labs: HashSet<_> = Lab::bundled()
-            .unwrap()
-            .into_iter()
-            .map(|lab| lab.id)
-            .collect();
-        let (mut ids, mut names) = (HashSet::new(), HashSet::new());
-        for rumour in &file.rumours {
-            assert!(rumour.is_valid(), "{} lacks text or evidence", rumour.id);
-            assert!(labs.contains(&rumour.lab), "{}: unknown lab", rumour.id);
-            assert!(ids.insert(&rumour.id), "{} is listed twice", rumour.id);
-            let name = (&rumour.lab, model_key(&rumour.name));
-            assert!(names.insert(name), "{} is listed twice", rumour.name);
-            let mut links = HashSet::new();
-            for item in &rumour.evidence {
-                assert!(links.insert(&item.url), "{}: repeated link", rumour.id);
-                assert!(
-                    item.date <= rumour.checked,
-                    "{}: evidence is newer than the check",
-                    rumour.id
-                );
-            }
-        }
     }
 }

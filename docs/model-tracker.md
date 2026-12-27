@@ -3,28 +3,34 @@
 The **Models** page lists released and rumoured AI models. It is off until someone turns it on, and downloads two lists while it is on (Decision 33 in [the spec](tech-stack.md)):
 
 - **Released models** come from [models.dev](https://models.dev), a community list. Diffwire shows the last 12 months from the labs in [`labs.toml`](../crates/core/assets/labs.toml).
-- **Rumours** come from [`data/rumours.json`](../data/rumours.json) on this repository's `main` branch. A merged change reaches everyone at their next check, without an app update.
+- **Rumours** come from [`rumours.json`](https://github.com/diffwire/diffwire/blob/ci/rumours/rumours.json) on this repository's `ci/rumours` branch. A change there reaches everyone at their next check, without an app update.
 
-## Editing the rumours
+## How the rumours stay up to date
 
-Change `data/rumours.json` in a pull request. `cargo test -p diffwire-core tracker` checks it.
+[A workflow](../.github/workflows/rumours.yml) runs [`scripts/rumours/update.mjs`](../scripts/rumours/update.mjs) every six hours and commits the result to the `ci/rumours` branch. Nobody approves the changes. It needs no key, and reads:
+
+| Source | Evidence |
+| --- | --- |
+| The labs' news feeds, and posts on X by people who speak for a lab, when a TestingCatalog article embeds them | `official`, if a sentence says that the model is coming |
+| Code that the labs publish, without tests, examples and comments | `sighting` |
+| TestingCatalog, LobeBase and pull requests to the main tools that run open models | `claim` |
+
+- **A new name** gets an entry with fixed wording and a link. It must have a version number at or above the lab's newest (an announcement may name an older one), and must not be on models.dev, OpenRouter or the lab's Hugging Face page. If one of the last two can't be read, nothing is added.
+- **A listed rumour** gets better evidence when there is some, with a new summary, and any later word from the lab. More claims add nothing.
+- **A rumour nobody mentions** is dropped after 60 days if it is Weak or Likely and after 180 days otherwise, unless its stated date is still ahead. It returns if someone names it again.
+- **More than 10 new names at once** stop the run without a change, because a page is probably being misread. So does a broken list. GitHub then emails whoever last edited the workflow's schedule.
+
+It can't read X itself, and it only knows the model families in [`names.mjs`](../scripts/rumours/names.mjs). A family with a new name needs a word there.
+
+## Editing the rumours by hand
+
+This is never needed, but `rumours.json` can be edited on the `ci/rumours` branch. The workflow keeps the wording of an entry until it finds better evidence. **Delete an entry and it stays deleted**: `state.json` remembers every name that was listed. Remove the name there too to allow it again.
 
 Each rumour has an `id`, a `lab` (an id from `labs.toml`), the `name` the lab is expected to use, a one or two sentence `summary`, and:
 
 - `evidence`: at least one item, with who said or found it, what it shows in your own words or a short quote, its date and an HTTPS link you have opened. The date is the day the linked page was published.
 - `expected`: what someone said about the date, and who. Set `by` to the last day that fits, but only if they named one: the app calls the rumour overdue after it. Use `null` if nobody gave a date.
-- `checked`: the day you last looked for news. After 14 days the app says it may be out of date.
-
-### Finding what is missing
-
-`node scripts/rumour-check.mjs` compares recent public pages with both lists. It needs no key, and [a workflow](../.github/workflows/rumour-check.yml) runs it every day and keeps the issue named “Rumour check” up to date. A new name adds a comment. It reports:
-
-- names that neither list has, from TestingCatalog, LobeBase, Hacker News and pull requests to the main tools that run open models
-- variants behind their lab’s newest version, such as Sol at 6.2 when Astra is at 6.3
-- active labs with no rumours
-- rumours nobody has checked for a week
-
-It never edits the rumours. A name in the report is not evidence, and most sources repeat someone else: open the page, find who said it first and add that. It can’t see posts on X, or a name without a version number, so when you check the rumours, search for every lab on its list and not only for models we already have.
+- `checked`: the last day the workflow ran, or you looked for news. After 14 days the app says it may be out of date.
 
 ### The rating
 
