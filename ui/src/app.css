@@ -318,6 +318,7 @@ nav {
   border-radius: 6px;
   position: relative;
   gap: 0;
+  transition: background 120ms;
 }
 button.nav {
   gap: 8px;
@@ -330,6 +331,13 @@ button.nav {
 }
 .nav:hover {
   background: var(--muted);
+}
+/* The whole row lights up, never just the button inside it. */
+.nav:not(.active):has(.choice:active) {
+  background: var(--border);
+}
+.nav :is(.choice, .disclosure):enabled:is(:hover, :active) {
+  background: none;
 }
 .active,
 .active:hover,
