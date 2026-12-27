@@ -29,6 +29,23 @@
       ]
     },
     {
+      "id": "grok-4-9",
+      "lab": "xai",
+      "name": "Grok 4.9",
+      "summary": "Elon Musk named it as the model after Grok 4.8. The model he planned to use for it has since become Grok 4.8, so the January timing he gave may no longer hold.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Elon Musk",
+          "text": "Said a 1.8T model would be released in about three or four weeks as Grok 4.9.",
+          "date": "2026-12-18",
+          "url": "https://x.com/elonmusk/status/2133743338071212488"
+        }
+      ]
+    },
+    {
       "id": "gpt-6-3-sol",
       "lab": "openai",
       "name": "GPT-6.3 Sol",
@@ -49,6 +66,23 @@
           "text": "Listed “GPT-6.3 Sol” on 8 December in a ranking of models said to be in quiet testing.",
           "date": "2026-12-27",
           "url": "https://lobebase.com/upcoming/gpt-6.3-sol"
+        }
+      ]
+    },
+    {
+      "id": "gpt-6-3-luna",
+      "lab": "openai",
+      "name": "GPT-6.3 Luna",
+      "summary": "One leaker says partners have had early access to a version of it. OpenAI has not announced it, and the name is a guess.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "TokenGremlin, via TestingCatalog",
+          "text": "Said partners got early access to a “GPT-6.3 Luna variant” on 17 December.",
+          "date": "2026-12-27",
+          "url": "https://www.testingcatalog.com/openai-reportedly-tests-new-sol-model-with-selected-partners/"
         }
       ]
     },
