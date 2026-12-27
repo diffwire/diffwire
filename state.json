@@ -1,4 +1,30 @@
 {
-  "added": [],
-  "mentioned": {}
+  "added": [
+    "DeepSeek V4.1 Pro",
+    "DeepSeek V5",
+    "GLM-5.5",
+    "GPT-6.3 Luna",
+    "GPT-6.3 Sol",
+    "Gemini 4 Hydrogen Fast",
+    "Gemini 4 Krypton",
+    "Gemini 4 Neon 2",
+    "Grok 4.8",
+    "Grok 4.9",
+    "Nemotron 4 Lightning",
+    "Nemotron 4 Super",
+    "Nemotron 4 Ultra",
+    "Qwen4 27B",
+    "Qwen4 Flash",
+    "Qwen4 Plus"
+  ],
+  "mentioned": {
+    "grok-4-8": "2026-12-27",
+    "grok-4-9": "2026-12-27",
+    "gemini-4-neon-2": "2026-12-27",
+    "gpt-6-3-sol": "2026-12-27",
+    "gpt-6-3-luna": "2026-12-27",
+    "gemini-4-hydrogen-fast": "2026-12-27",
+    "deepseek-v4-1-pro": "2026-12-27",
+    "gemini-4-krypton": "2026-12-27"
+  }
 }
