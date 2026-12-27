@@ -1247,7 +1247,8 @@ fn migration_017_moves_unmodified_chrome_to_browsers_and_leaves_edited_chrome_al
                 "ALTER TABLE sync_baseline DROP COLUMN pruned_ids_json;
                  ALTER TABLE ingestion DROP COLUMN endpoint;
                  ALTER TABLE releases DROP COLUMN official;
-                 DROP TABLE host_cooldowns;",
+                 DROP TABLE host_cooldowns;
+                 DROP TABLE tracker_lists;",
             )
             .unwrap();
             conn.pragma_update(None, "user_version", 16).unwrap();

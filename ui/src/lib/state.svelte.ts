@@ -17,6 +17,7 @@ import {
   type CatalogChange_Deserialize as Change,
   type Source_Serialize as Source,
   type Category_Serialize as Category,
+  type ModelTracker_Serialize as ModelTracker,
   type WireTimestamp,
 } from "./bindings";
 
@@ -256,6 +257,10 @@ class Library {
   });
   previous = $state<WireTimestamp | null>(null);
   filter = $state<FeedFilter>(all);
+  /** The model tracker is open instead of the releases, which keep their filter. */
+  showingModels = $state(false);
+  tracker = $state<ModelTracker>();
+  checkingModels = $state(false);
   changed = $state(false);
   error = $state("");
   notice = $state("");
@@ -287,9 +292,11 @@ class Library {
     new Map(this.catalog.categories.map((category) => [category.id, category])),
   );
   title = $derived(
-    this.sources.get(this.filter.source_id ?? "")?.name ??
-      this.categories.get(this.filter.category_id ?? "")?.label ??
-      (this.filter.unread_only ? "Unread" : "All releases"),
+    this.showingModels
+      ? "Models"
+      : this.sources.get(this.filter.source_id ?? "")?.name ??
+        this.categories.get(this.filter.category_id ?? "")?.label ??
+        (this.filter.unread_only ? "Unread" : "All releases"),
   );
   countRequest = 0;
   healthRequest = 0;
@@ -308,6 +315,7 @@ class Library {
   };
   selectResult(snapshot: FeedSnapshot, id: string) {
     // Adopt the exact page the palette showed, even if new releases arrived.
+    this.showingModels = false;
     this.filter = snapshot.bound.filter;
     this.changed = false;
     this.filling = false;
@@ -322,6 +330,7 @@ class Library {
     await Promise.all([
       events.syncEvent.listen(({ payload }) => this.update(payload)),
       events.unreadChanged.listen(() => this.count().catch(this.report)),
+      events.modelsChecked.listen(() => this.loadModels().catch(this.report)),
     ]);
     await Promise.all([
       request(commands.catalog()).then((value) => (this.catalog = value)),
@@ -332,6 +341,7 @@ class Library {
       request(commands.visit()).then((value) => (this.previous = value)),
       this.count(),
       this.status(),
+      this.loadModels().catch(this.report),
       this.feed.load(all),
     ]);
     this.needsOnboarding =
@@ -422,7 +432,26 @@ class Library {
       }
     }
   }
+  async loadModels() {
+    this.tracker = await request(commands.modelTracker());
+  }
+  /** Does nothing while the tracker is off. */
+  async refreshModels(force: boolean) {
+    this.checkingModels = true;
+    try {
+      await request(commands.refreshModels(force));
+    } catch (error) {
+      this.report(error);
+    } finally {
+      this.checkingModels = false;
+    }
+  }
+  openModels() {
+    this.showingModels = true;
+    this.refreshModels(false);
+  }
   refresh(scope: Scope, force = true) {
+    if (!scope.source_id && !scope.category_id) this.refreshModels(force);
     if (force) this.manualRefresh = true;
     const { source_id, category_id } = scope;
     return request(
@@ -524,7 +553,8 @@ class Library {
       source_id: scope.source_id,
       category_id: scope.category_id,
     };
-    if (!sameScope(target, this.filter)) await this.show(target, false);
+    if (this.showingModels || !sameScope(target, this.filter))
+      await this.show(target, false);
     if (!sameScope(target, this.filter) || this.feed.loading || !this.feed.page)
       return;
     const page = this.feed.page;
@@ -540,6 +570,7 @@ class Library {
     this.modal = "markAll";
   }
   show(filter: FeedFilter, check = true) {
+    this.showingModels = false;
     const categoryChanged = this.filter.category_id !== filter.category_id;
     this.filter = filter;
     this.filling = false;
@@ -580,6 +611,7 @@ class Library {
     };
     if (before.poll_interval_minutes !== saved.poll_interval_minutes)
       this.status().catch(this.report);
+    if (before.track_models !== saved.track_models) this.refreshModels(true);
     if (before.show_prereleases !== saved.show_prereleases) {
       this.count().catch(this.report);
       this.reload().catch(this.report);

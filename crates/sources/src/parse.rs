@@ -7,6 +7,7 @@ mod adapters;
 mod content;
 mod discovery;
 mod jobs;
+mod models;
 mod pages;
 mod tidy;
 

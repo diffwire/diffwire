@@ -21,6 +21,7 @@ When you add a sample, replace its text the same way: keep the structure and the
 | `grok-bot.html` | xAI | [Grok Bot changelog](https://grok.com/product/bot/changelog) |
 | `grok-build.html` | xAI | [Grok Build changelog](https://grok.com/product/build/changelog) |
 | `microsoft-copilot.html` | Microsoft | [Microsoft 365 Copilot release notes](https://learn.microsoft.com/en-us/copilot/improve/release-notes) |
+| `models-dev.json` | models.dev | [Model list](https://models.dev/api.json) |
 | `orca.json` | Stably AI | [GitHub](https://github.com/stablyai/orca/releases) |
 | `platform-daily.xml` | Anthropic | [Claude Platform release notes](https://platform.claude.com/docs/en/release-notes/overview) |
 | `stable-desktop.xml` | Google | [Chrome releases](https://chromereleases.googleblog.com/) |

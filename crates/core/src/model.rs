@@ -59,6 +59,8 @@ macro_rules! text_enum {
     };
 }
 
+pub(crate) use text_enum;
+
 text_enum! {
     Adapter {
         GithubChangelog => "github_changelog",
@@ -568,6 +570,14 @@ text_enum! {
 
 text_enum! {
     #[derive(Default)]
+    TrackModels {
+        #[default] Off => "off",
+        On => "on",
+    }
+}
+
+text_enum! {
+    #[derive(Default)]
     Toggle {
         #[default] On => "on",
         Off => "off",
@@ -582,6 +592,7 @@ settings! {
     show_prereleases: ShowPrereleases => "show_prereleases",
     update_checks: UpdateChecks => "update_checks",
     tidy_notes: Toggle => "tidy_notes",
+    track_models: TrackModels => "track_models",
 }
 
 text_enum! {

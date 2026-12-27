@@ -12,6 +12,7 @@
   import Sidebar from "./lib/Sidebar.svelte";
   import FeedList from "./lib/FeedList.svelte";
   import Reader from "./lib/Reader.svelte";
+  import Models from "./lib/Models.svelte";
   import SourceLibrary from "./lib/SourceLibrary.svelte";
   import { all, library as lib, request } from "./lib/state.svelte";
   import { commands } from "./lib/bindings";
@@ -79,7 +80,7 @@
     mainWidth = mainEl.clientWidth || mainWidth;
     const aside = mainEl.querySelector("aside");
     if (aside) sidebarWidth = aside.getBoundingClientRect().width;
-    const section = mainEl.querySelector("section");
+    const section = mainEl.querySelector("section:not(.models)");
     if (section) measuredFeedWidth = section.getBoundingClientRect().width;
   }
   function startDrag(event: PointerEvent) {
@@ -214,6 +215,12 @@
       }
       return;
     }
+    // The rest act on the releases. Arrow keys, Home and End scroll the models.
+    if (
+      lib.showingModels &&
+      !["region", "palette", "settings", "shortcuts", "search", "refresh", "refreshAll"].includes(action)
+    )
+      return;
     event.preventDefault();
     switch (action) {
       case "region":
@@ -230,7 +237,9 @@
         search?.select();
         return;
       case "refresh":
-        return lib.refresh(lib.filter);
+        return lib.showingModels
+          ? lib.refreshModels(true)
+          : lib.refresh(lib.filter);
       case "refreshAll":
         return lib.refresh(all);
       case "mark":
@@ -359,39 +368,41 @@
       : undefined}
   >
     <Sidebar {light} />
-    <FeedList bind:this={list} />
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      class="splitter"
-      role="separator"
-      tabindex="0"
-      aria-orientation="vertical"
-      aria-label="Resize feed list"
-      aria-valuemin={bounds.min}
-      aria-valuemax={bounds.max}
-      aria-valuenow={ariaFeedWidth}
-      data-dragging={dragging}
-      onpointerdown={startDrag}
-      onpointermove={moveDrag}
-      onpointerup={endDrag}
-      onpointercancel={endDrag}
-      onlostpointercapture={endDrag}
-      ondblclick={resetDivider}
-      onkeydown={dividerKey}
-    ></div>
-    {#if feed.current && source}
-      {#key feed.current.id}<Reader
-          bind:this={reader}
-          row={feed.current}
-          {source}
-        />{/key}
-    {:else if feed.loading}<article aria-busy="true">
-        <div class="skeleton"></div>
-      </article>
-    {:else}<div class="empty">
-        <Layers size={32} />Select a release to read
-      </div>{/if}
+    {#if lib.showingModels}<Models />{:else}
+      <FeedList bind:this={list} />
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div
+        class="splitter"
+        role="separator"
+        tabindex="0"
+        aria-orientation="vertical"
+        aria-label="Resize feed list"
+        aria-valuemin={bounds.min}
+        aria-valuemax={bounds.max}
+        aria-valuenow={ariaFeedWidth}
+        data-dragging={dragging}
+        onpointerdown={startDrag}
+        onpointermove={moveDrag}
+        onpointerup={endDrag}
+        onpointercancel={endDrag}
+        onlostpointercapture={endDrag}
+        ondblclick={resetDivider}
+        onkeydown={dividerKey}
+      ></div>
+      {#if feed.current && source}
+        {#key feed.current.id}<Reader
+            bind:this={reader}
+            row={feed.current}
+            {source}
+          />{/key}
+      {:else if feed.loading}<article aria-busy="true">
+          <div class="skeleton"></div>
+        </article>
+      {:else}<div class="empty">
+          <Layers size={32} />Select a release to read
+        </div>{/if}
+    {/if}
   </main>
   <StatusBar />
   <Palette {light} />

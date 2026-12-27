@@ -50,6 +50,11 @@
       label: "Tidy release notes",
       options: { on: "On", off: "Off" },
     },
+    track_models: {
+      label: "Track AI models",
+      hint: "Downloads lists from models.dev and Diffwire’s GitHub repository",
+      options: { off: "Off", on: "On" },
+    },
   } satisfies {
     [Key in GeneralKey]: {
       label: string;
@@ -114,6 +119,9 @@
           {#if key === "tidy_notes"}
             <hr />
             <h3 class="reading-heading">Reading</h3>
+          {:else if key === "track_models"}
+            <hr />
+            <h3 class="reading-heading">Models</h3>
           {/if}
           <label>
             <span>

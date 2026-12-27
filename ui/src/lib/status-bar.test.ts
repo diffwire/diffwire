@@ -43,6 +43,7 @@ beforeEach(() => {
       show_prereleases: "off",
       update_checks: "automatic",
       tidy_notes: "on",
+      track_models: "off",
     },
   };
   library.feed.page = {

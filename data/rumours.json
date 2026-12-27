@@ -1,0 +1,142 @@
+{
+  "rumours": [
+    {
+      "id": "grok-4-8",
+      "lab": "xai",
+      "name": "Grok 4.8",
+      "summary": "Elon Musk says it will use a 1.8 trillion parameter model that is still in training. Earlier dates he gave have slipped.",
+      "expected": {
+        "text": "At least a beta shortly after Christmas",
+        "who": "Elon Musk",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Elon Musk",
+          "text": "“Will release at least a beta version of it shortly after Christmas.”",
+          "date": "2026-12-24",
+          "url": "https://x.com/elonmusk/status/2136222634945790377"
+        },
+        {
+          "kind": "official",
+          "who": "Elon Musk",
+          "text": "Had said it would be released the week of 21 December, using a smaller model.",
+          "date": "2026-12-18",
+          "url": "https://x.com/elonmusk/status/2133743338071212488"
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-neon-2",
+      "lab": "google",
+      "name": "Gemini 4 Neon 2",
+      "summary": "A model ID with this name is listed in Google Cloud’s quotas. Google has not announced it.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "sighting",
+          "who": "Stats Wire, via OfficeChai",
+          "text": "“gemini-4-neon-2-qcd” is listed on the Vertex AI quotas page.",
+          "date": "2026-12-23",
+          "url": "https://officechai.com/ai/google-could-be-preparing-to-release-gemini-4-neon-2-x-users-say/"
+        },
+        {
+          "kind": "claim",
+          "who": "Mikel Echeve",
+          "text": "Posted a screenshot of the Gemini app offering “Neon 2 Early Access”.",
+          "date": "2026-12-23",
+          "url": "https://x.com/MikelEcheve/status/2135709054609887641"
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-hydrogen-fast",
+      "lab": "google",
+      "name": "Gemini 4 Hydrogen Fast",
+      "summary": "A model ID with this name was spotted in Google Cloud’s quotas. Google has not announced it, and it may ship under another name.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "sighting",
+          "who": "Stats Wire, via TestingCatalog",
+          "text": "A screenshot of Google Cloud quota records shows “gemini-4-hydrogen-fast-qcd”.",
+          "date": "2026-12-27",
+          "url": "https://www.testingcatalog.com/google-testers-spot-gemini-4-neon-routing-and-hydrogen-fast/"
+        }
+      ]
+    },
+    {
+      "id": "glm-5-5",
+      "lab": "zai",
+      "name": "GLM-5.5",
+      "summary": "Reported to be a much larger model than GLM-5.4, and to have missed a November release. Z.ai has said a larger model is coming, without naming it.",
+      "expected": {
+        "text": "First quarter of 2027 or later",
+        "who": "Reuters",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "report",
+          "who": "Reuters",
+          "text": "Two unnamed sources say it was planned for November and could slip to the first quarter of 2027 or later.",
+          "date": "2026-11-26",
+          "url": "https://www.reuters.com/world/china/us-chip-curbs-distillation-crackdown-threaten-chinese-ai-model-development-2026-11-26/"
+        },
+        {
+          "kind": "report",
+          "who": "Yicai, via TechPilot",
+          "text": "Reported on 23 November that Z.ai’s management expected it in December.",
+          "date": "2026-12-07",
+          "url": "https://techpilot.ai/glm-5-5/"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v5",
+      "lab": "deepseek",
+      "name": "DeepSeek V5",
+      "summary": "Said to be planned for training on Huawei chips in 2027. A DeepSeek team lead has denied that a release is close.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "denial",
+          "who": "Cui Tianyi of DeepSeek, via AIbase",
+          "text": "Rejected rumours that V4.2 or V5 was about to be released.",
+          "date": "2026-12-07",
+          "url": "https://news.aibase.com/flash/194298781686720836"
+        },
+        {
+          "kind": "report",
+          "who": "Chinese press, via TrendForce",
+          "text": "Industry sources say V5 will mainly be trained on Huawei’s Ascend 950 chips, in 2027.",
+          "date": "2026-11-03",
+          "url": "https://www.trendforce.com/news/2026/11/03/news-deepseek-v5-could-complete-training-on-huawei-ascend-950-in-2027-moving-beyond-inference/"
+        }
+      ]
+    },
+    {
+      "id": "gemini-4-krypton",
+      "lab": "google",
+      "name": "Gemini 4 Krypton",
+      "summary": "The name is in a test file in someone’s personal code, not in anything Google has published.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "Penchan",
+          "text": "Found “gemini-4-krypton” in a personal repository whose author signs with a google.com address.",
+          "date": "2026-12-07",
+          "url": "https://penchan.co/en/ai/gemini/gemini-4-krypton/"
+        }
+      ]
+    }
+  ]
+}

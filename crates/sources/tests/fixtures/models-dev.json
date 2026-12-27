@@ -1,0 +1,28 @@
+{
+  "acme": {
+    "id": "acme",
+    "models": {
+      "acme-2": { "id": "acme-2", "name": "Acme 2", "release_date": "2026-11-03", "open_weights": false, "limit": { "context": 1000000, "output": 64000 }, "cost": { "input": 2.5, "output": 10 }, "canonical_model_id": "acme/acme-2" },
+      "acme-2-20261201": { "id": "acme-2-20261201", "name": "Acme 2", "release_date": "2026-12-01", "open_weights": false },
+      "acme-latest": { "id": "acme-latest", "name": "Acme (latest)", "release_date": "2026-11-03", "open_weights": false },
+      "acme-2-mini": { "id": "acme-2-mini", "name": "Acme 2 Mini", "release_date": "2026-11-20", "open_weights": false, "status": "beta" },
+      "acme-voice": { "id": "acme-voice", "name": "Acme Voice", "release_date": "2026-02-01", "open_weights": false, "status": "deprecated", "limit": { "context": 0, "output": 0 } },
+      "acme-undated": { "id": "acme-undated", "name": "Acme Undated", "release_date": "2026-02", "open_weights": false },
+      "orbit-5": { "id": "orbit-5", "name": "Orbit-5", "release_date": "2026-10-09", "open_weights": true, "canonical_model_id": "orbitai/orbit-5" },
+      "nova/nova-1": { "id": "nova/nova-1", "name": "Nova 1", "release_date": "2026-10-09", "open_weights": true },
+      "broken": { "id": "broken" }
+    }
+  },
+  "orbit": {
+    "id": "orbit",
+    "models": {
+      "orbit-5": { "id": "orbit-5", "name": "Orbit-5", "release_date": "2026-10-08", "open_weights": true, "canonical_model_id": "orbitai/orbit-5" }
+    }
+  },
+  "elsewhere": {
+    "id": "elsewhere",
+    "models": {
+      "acme-2": { "id": "acme-2", "name": "Acme 2", "release_date": "2026-11-05", "open_weights": false }
+    }
+  }
+}

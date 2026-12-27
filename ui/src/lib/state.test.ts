@@ -123,6 +123,7 @@ const settings = {
   show_prereleases: "off",
   update_checks: "automatic",
   tidy_notes: "on",
+  track_models: "off",
 } as const;
 
 describe("the open view", () => {

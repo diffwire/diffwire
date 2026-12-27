@@ -3,10 +3,10 @@
 use super::{
     adapters::{self, File, Files, articles},
     discovery::{self, FeedSummary, PageSummary},
-    pages, tidy,
+    models, pages, tidy,
 };
 use crate::{Failure, Result, malformed, worker::MAX_REPLY_BYTES};
-use diffwire_core::{ArticleExpansion, Release, Source, TidyNotes};
+use diffwire_core::{ArticleExpansion, Lab, Release, ReleasedModel, Rumour, Source, TidyNotes};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
@@ -64,6 +64,8 @@ jobs! {
     InspectFeed => Option<FeedSummary>,
     InspectPage => PageSummary,
     TidyNote => TidyNotes,
+    ReadReleasedModels => Vec<ReleasedModel>,
+    ReadRumours => Vec<Rumour>,
     #[cfg(test)]
     Fault => String,
 }
@@ -272,6 +274,31 @@ impl Run for TidyNote {
             &self.release,
             self.source_name.as_deref(),
         ))
+    }
+}
+
+/// Read which models these labs have released.
+#[derive(Serialize, Deserialize)]
+pub struct ReadReleasedModels {
+    pub raw: Arc<str>,
+    pub labs: Vec<Lab>,
+}
+
+impl Run for ReadReleasedModels {
+    fn run(self) -> Result<Vec<ReleasedModel>> {
+        models::released(&self.raw, &self.labs)
+    }
+}
+
+/// Read the list of rumoured models.
+#[derive(Serialize, Deserialize)]
+pub struct ReadRumours {
+    pub raw: Arc<str>,
+}
+
+impl Run for ReadRumours {
+    fn run(self) -> Result<Vec<Rumour>> {
+        models::rumours(&self.raw)
     }
 }
 

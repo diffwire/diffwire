@@ -1,9 +1,9 @@
 mod manage;
 mod update;
 use diffwire_core::{
-    Catalog, DiscoverResult, FeedBound, FeedCursor, FeedFilter, FeedSnapshot, Release, Settings,
-    SourceHealthStatus, SyncState, TidyNotes, UnreadCounts, WireTimestamp, https_url,
-    sync::Decision,
+    Catalog, DiscoverResult, FeedBound, FeedCursor, FeedFilter, FeedSnapshot, ModelTracker,
+    Release, Settings, SourceHealthStatus, SyncState, TidyNotes, UnreadCounts, WireTimestamp,
+    https_url, sync::Decision,
 };
 use diffwire_sources::{Event as Progress, RefreshService};
 use diffwire_storage::Database;
@@ -12,7 +12,7 @@ use manage::*;
 use serde::Serialize;
 use specta::Type;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use tauri_specta::{Event, collect_commands, collect_events};
@@ -118,6 +118,10 @@ pub enum SyncEvent {
 
 #[derive(Clone, Serialize, Type, Event)]
 struct UnreadChanged;
+
+/// The model tracker checked its lists.
+#[derive(Clone, Serialize, Type, Event)]
+struct ModelsChecked;
 
 pub fn forward(app: &AppHandle, progress: Progress) {
     let event = match progress {
@@ -429,6 +433,42 @@ async fn refresh_source(id: String, force: bool, state: State<'_, AppState>) -> 
     .await
 }
 
+#[tauri::command]
+async fn model_tracker(state: State<'_, AppState>) -> Response<ModelTracker> {
+    let db = state.db.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let db = db.lock().unwrap_or_else(PoisonError::into_inner);
+        diffwire_sources::model_tracker(&db, Timestamp::now())
+    })
+    .await
+    .map_err(|error| failure("The database task stopped.", error))?
+    .map_err(|error| failure("Could not open the saved models.", error))
+}
+
+/// Update the model tracker, if it is on, and tell the window.
+pub async fn check_models(
+    app: &AppHandle,
+    state: &AppState,
+    force: bool,
+) -> Result<(), diffwire_sources::Error> {
+    if state
+        .refresh
+        .refresh_models(force, Timestamp::now())
+        .await?
+        && let Err(error) = ModelsChecked.emit(app)
+    {
+        tracing::warn!(%error, "Model notification failed");
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn refresh_models(force: bool, app: AppHandle, state: State<'_, AppState>) -> Response<()> {
+    check_models(&app, &state, force)
+        .await
+        .map_err(|error| failure("Could not update the models.", error))
+}
+
 pub fn bindings() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::new()
         .error_handling(tauri_specta::ErrorHandlingMode::Result)
@@ -455,6 +495,8 @@ pub fn bindings() -> tauri_specta::Builder<tauri::Wry> {
             refresh_all,
             refresh_category,
             refresh_source,
+            model_tracker,
+            refresh_models,
             update_state,
             check_for_updates,
             restart_to_update
@@ -462,6 +504,7 @@ pub fn bindings() -> tauri_specta::Builder<tauri::Wry> {
         .events(collect_events![
             SyncEvent,
             UnreadChanged,
+            ModelsChecked,
             crate::update::UpdateStatus
         ])
 }

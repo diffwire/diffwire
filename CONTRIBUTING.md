@@ -7,6 +7,7 @@ Before a larger change, please open an issue so we can agree on the approach. Th
 - [AGENTS.md](AGENTS.md): the key decisions, code standards and workflow, for people and coding agents alike.
 - [docs/tech-stack.md](docs/tech-stack.md): how it works and why. To change something in its decisions log, open an issue first.
 - [docs/source-library.md](docs/source-library.md): how to add a product to the built-in library.
+- [docs/model-tracker.md](docs/model-tracker.md): how to add or correct a rumoured model.
 - [design/design-system.md](design/design-system.md): the visual design.
 
 ## Set up
