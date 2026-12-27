@@ -90,10 +90,10 @@
         },
         {
           "kind": "report",
-          "who": "Yicai, via TechPilot",
-          "text": "Reported on 23 November that Z.ai’s management expected it in December.",
-          "date": "2026-12-07",
-          "url": "https://techpilot.ai/glm-5-5/"
+          "who": "Yicai",
+          "text": "Z.ai’s management is expected to launch it in December, with about 3 trillion parameters.",
+          "date": "2026-11-23",
+          "url": "https://www.yicai.com/news/103450247.html"
         }
       ]
     },
@@ -135,6 +135,137 @@
           "text": "Found “gemini-4-krypton” in a personal repository whose author signs with a google.com address.",
           "date": "2026-12-07",
           "url": "https://penchan.co/en/ai/gemini/gemini-4-krypton/"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-super",
+      "lab": "nvidia",
+      "name": "Nemotron 4 Super",
+      "summary": "The first of NVIDIA’s Nemotron 4 family of open models, for coding and other long-running work.",
+      "expected": {
+        "text": "Early 2027",
+        "who": "NVIDIA",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "NVIDIA",
+          "text": "Announced as the first Nemotron 4 model, “coming in early 2027”.",
+          "date": "2026-12-01",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries/"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-ultra",
+      "lab": "nvidia",
+      "name": "Nemotron 4 Ultra",
+      "summary": "One of two open models that NVIDIA says will follow Nemotron 4 Super.",
+      "expected": {
+        "text": "After Nemotron 4 Super",
+        "who": "NVIDIA",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "NVIDIA",
+          "text": "Said that Ultra and Lightning models will follow Nemotron 4 Super.",
+          "date": "2026-12-01",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries/"
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-lightning",
+      "lab": "nvidia",
+      "name": "Nemotron 4 Lightning",
+      "summary": "One of two open models that NVIDIA says will follow Nemotron 4 Super.",
+      "expected": {
+        "text": "After Nemotron 4 Super",
+        "who": "NVIDIA",
+        "by": null
+      },
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "NVIDIA",
+          "text": "Said that Ultra and Lightning models will follow Nemotron 4 Super.",
+          "date": "2026-12-01",
+          "url": "https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries/"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-1-pro",
+      "lab": "deepseek",
+      "name": "DeepSeek V4.1 Pro",
+      "summary": "The larger companion to V4.1 Flash, which DeepSeek mentioned when it released that model. It has given no date.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "DeepSeek",
+          "text": "Said that V4.1 Flash would stand in for V4 Pro “until V4.1-Pro launches”.",
+          "date": "2026-09-10",
+          "url": "https://api-docs.deepseek.com/news/news260910/"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-flash",
+      "lab": "alibaba",
+      "name": "Qwen4 Flash",
+      "summary": "A faster and cheaper model in Alibaba’s Qwen4 family. Qwen4 Max is already out.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Alibaba, photographed by KOCPC",
+          "text": "A slide on stage at its cloud conference listed Qwen4 Max, Flash, Plus and 27B as “Coming Soon”.",
+          "date": "2026-09-22",
+          "url": "https://www.kocpc.com.tw/archives/669790"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-plus",
+      "lab": "alibaba",
+      "name": "Qwen4 Plus",
+      "summary": "A mid-range model in Alibaba’s Qwen4 family. Qwen4 Max is already out.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Alibaba, photographed by KOCPC",
+          "text": "A slide on stage at its cloud conference listed Qwen4 Max, Flash, Plus and 27B as “Coming Soon”.",
+          "date": "2026-09-22",
+          "url": "https://www.kocpc.com.tw/archives/669790"
+        }
+      ]
+    },
+    {
+      "id": "qwen4-27b",
+      "lab": "alibaba",
+      "name": "Qwen4 27B",
+      "summary": "The Qwen4 model that Alibaba plans for running on your own computer.",
+      "expected": null,
+      "checked": "2026-12-27",
+      "evidence": [
+        {
+          "kind": "official",
+          "who": "Alibaba, photographed by KOCPC",
+          "text": "A slide on stage at its cloud conference listed Qwen4 Max, Flash, Plus and 27B as “Coming Soon”.",
+          "date": "2026-09-22",
+          "url": "https://www.kocpc.com.tw/archives/669790"
         }
       ]
     }
