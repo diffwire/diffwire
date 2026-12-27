@@ -4,8 +4,8 @@ use jiff::{ToSpan, civil::Date};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-/// Every released model, by provider. See https://models.dev.
-pub const MODELS_URL: &str = "https://models.dev/api.json";
+/// Every released model, by maker and by provider. See https://models.dev.
+pub const MODELS_URL: &str = "https://models.dev/catalog.json";
 /// `data/rumours.json` as it is on this repository's main branch.
 pub const RUMOURS_URL: &str =
     "https://raw.githubusercontent.com/diffwire/diffwire/main/data/rumours.json";

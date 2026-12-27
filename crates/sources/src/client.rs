@@ -15,6 +15,8 @@ use std::{
 use url::Url;
 
 pub(crate) const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+/// The list of released models holds every provider's prices, and keeps growing.
+pub(crate) const MAX_MODELS_BYTES: usize = 32 * 1024 * 1024;
 pub(super) const MAX_ARTICLE_BYTES: usize = 32 * 1024 * 1024;
 pub(super) const MAX_REQUESTS: usize = 4;
 const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -139,6 +141,17 @@ impl Client {
         cache: Option<&HttpCache>,
         now: Timestamp,
     ) -> Result<Option<Page>> {
+        self.get_up_to(MAX_RESPONSE_BYTES, url, cache, now).await
+    }
+
+    /// Like [`Self::get`], for an address whose answer may be larger or smaller than usual.
+    pub async fn get_up_to(
+        &self,
+        limit: usize,
+        url: &Url,
+        cache: Option<&HttpCache>,
+        now: Timestamp,
+    ) -> Result<Option<Page>> {
         https_url(url.as_str()).map_err(malformed)?;
         let flight = {
             let mut flights = lock(&self.flights);
@@ -151,17 +164,18 @@ impl Client {
             })
         };
         let (sent, result) = flight
-            .get_or_init(|| async { (cache.cloned(), self.request(url, cache, now).await) })
+            .get_or_init(|| async { (cache.cloned(), self.request(limit, url, cache, now).await) })
             .await;
         // A concurrent first ingestion cannot use someone else's 304.
         if matches!(result, Ok(None)) && sent.as_ref() != cache {
-            return self.request(url, None, now).await;
+            return self.request(limit, url, None, now).await;
         }
         result.clone()
     }
 
     async fn request(
         &self,
+        limit: usize,
         url: &Url,
         cache: Option<&HttpCache>,
         now: Timestamp,
@@ -169,7 +183,7 @@ impl Client {
         let _permit = self.requests.acquire().await;
         tokio::time::timeout(self.timeout, async {
             match self.attempts(url, cache, now).await? {
-                Some((response, url)) => read(response, url).await.map(Some),
+                Some((response, url)) => read(response, url, limit).await.map(Some),
                 None => Ok(None),
             }
         })
@@ -309,22 +323,22 @@ fn decode(bytes: Vec<u8>, charset: Option<&str>) -> Result<String> {
     Ok(declared.replace(&text, "${1}${2}utf-8").into_owned())
 }
 
-async fn body(mut response: Response) -> Result<Vec<u8>> {
+async fn body(mut response: Response, limit: usize) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     while let Some(chunk) = response
         .chunk()
         .await
         .map_err(|error| network(error.without_url().to_string()))?
     {
-        if chunk.len() > MAX_RESPONSE_BYTES - bytes.len() {
-            return Err(network("response exceeds 8 MiB"));
+        if chunk.len() > limit - bytes.len() {
+            return Err(network(format!("response exceeds {} MiB", limit >> 20)));
         }
         bytes.extend_from_slice(&chunk)
     }
     Ok(bytes)
 }
 
-async fn read(response: Response, url: Url) -> Result<Page> {
+async fn read(response: Response, url: Url, limit: usize) -> Result<Page> {
     let cache = HttpCache {
         etag: header(&response, "etag").map(String::from),
         last_modified: header(&response, "last-modified").map(String::from),
@@ -332,7 +346,7 @@ async fn read(response: Response, url: Url) -> Result<Page> {
     let charset = header(&response, "content-type")
         .and_then(|value| value.split_once("charset="))
         .map(|(_, name)| media_type(name).trim_matches('"').to_owned());
-    let body = decode(body(response).await?, charset.as_deref())?;
+    let body = decode(body(response, limit).await?, charset.as_deref())?;
     if body.contains("<title>Just a moment")
         && (body.contains("/cdn-cgi/challenge-platform/") || body.contains("window._cf_chl_opt"))
     {

@@ -3,13 +3,44 @@
 use crate::{Result, malformed};
 use diffwire_core::{Lab, ReleasedModel, Rumour, model_key};
 use jiff::civil::Date;
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Deserialize)]
+struct Catalog {
+    providers: HashMap<String, Entry<Provider>>,
+    /// Each model as its maker describes it, by `maker/model`.
+    #[serde(default)]
+    models: HashMap<String, Entry<Original>>,
+}
+
+/// One entry that cannot be read does not hide the others.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry<T> {
+    Read(T),
+    Unreadable(IgnoredAny),
+}
+
+impl<T> Entry<T> {
+    fn read(self) -> Option<T> {
+        match self {
+            Entry::Read(entry) => Some(entry),
+            Entry::Unreadable(_) => None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
 struct Provider {
-    models: HashMap<String, Value>,
+    models: HashMap<String, Entry<Model>>,
+}
+
+#[derive(Deserialize)]
+struct Original {
+    name: String,
+    release_date: Date,
 }
 
 #[derive(Deserialize)]
@@ -54,22 +85,27 @@ impl Model {
 /// The models that these labs made. An entry that cannot be read is left out, and so is one
 /// without an exact date.
 pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
-    let mut providers: HashMap<String, Value> = serde_json::from_str(raw).map_err(malformed)?;
+    let mut catalog: Catalog = serde_json::from_str(raw).map_err(malformed)?;
+    // A provider dates a name by what it runs now, so the maker's own date comes first.
+    let mut dates = HashMap::<_, Date>::new();
+    for (id, original) in catalog.models {
+        if let (Some((maker, _)), Some(original)) = (id.split_once('/'), original.read()) {
+            dates
+                .entry((maker.to_owned(), model_key(&original.name)))
+                .and_modify(|date| *date = original.release_date.min(*date))
+                .or_insert(original.release_date);
+        }
+    }
     let mut found = Vec::new();
     for lab in labs {
-        let Some(provider) = providers.remove(&lab.id) else {
-            continue;
-        };
-        let Ok(provider) = serde_json::from_value::<Provider>(provider) else {
+        let Some(provider) = catalog.providers.remove(&lab.id).and_then(Entry::read) else {
             continue;
         };
         let mut models: Vec<Model> = provider
             .models
             .into_values()
-            .filter_map(|model| serde_json::from_value(model).ok())
-            .filter(|model: &Model| {
-                !model.name.trim().is_empty() && model.is_by(lab) && !model.is_alias()
-            })
+            .filter_map(Entry::read)
+            .filter(|model| !model.name.trim().is_empty() && model.is_by(lab) && !model.is_alias())
             .collect();
         // Snapshots and regional copies share a name. The first one is the release.
         models.sort_by(|a, b| (a.release_date, &a.id).cmp(&(b.release_date, &b.id)));
@@ -77,9 +113,10 @@ pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
         models.retain(|model| names.insert(model_key(&model.name)));
         found.extend(models.into_iter().map(|model| {
             let cost = model.cost.as_ref();
+            let original = dates.get(&(lab.owner().to_owned(), model_key(&model.name)));
             ReleasedModel {
                 lab: lab.id.clone(),
-                released: model.release_date,
+                released: original.copied().unwrap_or(model.release_date),
                 context: model
                     .limit
                     .and_then(|limit| limit.context)
@@ -161,7 +198,7 @@ mod tests {
         assert!(models[1].preview && models[2].retired);
         assert_eq!((models[2].context, models[2].input_price), (None, None));
         assert!(models[3].open_weights);
-        assert!(released("{}", &labs).is_err());
+        assert!(released(r#"{"providers":{}}"#, &labs).is_err());
     }
 
     #[test]
@@ -192,10 +229,10 @@ mod tests {
 
     #[test]
     fn blank_names_and_negative_prices_are_ignored() {
-        let raw = r#"{"acme":{"models":{
+        let raw = r#"{"providers":{"acme":{"models":{
             "blank":{"id":"blank","name":"  ","release_date":"2026-11-03"},
             "neg":{"id":"neg","name":"Acme Neg","release_date":"2026-11-03","cost":{"input":-1.0,"output":2.0}}
-        }}}"#;
+        }}}}"#;
         let labs = [Lab {
             id: "acme".into(),
             name: "Acme".into(),

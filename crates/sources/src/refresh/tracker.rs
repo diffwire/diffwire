@@ -2,7 +2,9 @@
 
 use super::{Error, RefreshService, Result, save_cooldowns};
 use crate::{
-    Failure, lock,
+    Failure,
+    client::{MAX_MODELS_BYTES, MAX_RESPONSE_BYTES},
+    lock,
     parse::{Job, ReadReleasedModels, ReadRumours},
     worker::Lane,
 };
@@ -132,7 +134,15 @@ impl RefreshService {
         let known = check.reader.as_deref() == Some(READER);
         let cache = check.cache.filter(|_| known);
         let result = async {
-            let Some(page) = self.client.get(url, cache.as_ref(), at).await? else {
+            let limit = match list {
+                TrackerList::Released => MAX_MODELS_BYTES,
+                TrackerList::Rumours => MAX_RESPONSE_BYTES,
+            };
+            let page = self
+                .client
+                .get_up_to(limit, url, cache.as_ref(), at)
+                .await?;
+            let Some(page) = page else {
                 return Ok(None);
             };
             let items = self.parser.batch(Lane::Refresh).run(job(page.body)).await?;
@@ -176,7 +186,7 @@ mod tests {
 
     fn models(name: &str) -> String {
         format!(
-            r#"{{"google":{{"models":{{"m":{{"id":"m","name":"{name}","release_date":"2026-12-20"}}}}}}}}"#
+            r#"{{"providers":{{"google":{{"models":{{"m":{{"id":"m","name":"{name}","release_date":"2026-12-20"}}}}}}}}}}"#
         )
     }
     fn minute(minutes: i64) -> Timestamp {
@@ -246,7 +256,9 @@ mod tests {
                 .insert_header("etag", "\"1\"")
                 .set_body_string(body)
         };
-        serve(&server, "/models", etag(models("Neon"))).await;
+        // The real list is close to the usual limit.
+        let large = models("Neon") + &" ".repeat(MAX_RESPONSE_BYTES);
+        serve(&server, "/models", etag(large)).await;
         serve(&server, "/rumours", etag(RUMOURS.into())).await;
         assert!(
             service
