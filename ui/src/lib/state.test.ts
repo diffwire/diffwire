@@ -144,6 +144,30 @@ describe("the open view", () => {
     vi.spyOn(commands, "countNewer").mockResolvedValue(ok(0));
   });
 
+  it("lists only categories with a followed source, and leaves one that empties", async () => {
+    const category = (id: string, parent: string | null = null) =>
+      ({ id, label: id, parent, sort_order: 0, followed: true }) as (typeof library.catalog.categories)[0];
+    const categories = [category("ai"), category("tools", "ai"), category("models", "ai"), category("browsers")];
+    const sources = [
+      { ...source, categories: ["tools"] },
+      { ...source, id: "b", categories: ["models"] },
+    ];
+    library.catalog = { sources, categories };
+    const listed = () => library.usedCategories.map(({ id }) => id);
+    expect(listed()).toEqual(["ai", "tools", "models"]);
+
+    vi.spyOn(commands, "feed").mockResolvedValue(ok(snapshot([])));
+    const change = async (unfollowed: string) => {
+      const next = sources.map((item) => ({ ...item, followed: item.id !== unfollowed }));
+      vi.spyOn(commands, "changeCatalog").mockResolvedValue(ok({ sources: next, categories }));
+      await library.change({ kind: "Order", ids: [] });
+    };
+    library.filter = { ...all, category_id: "models" };
+    await change("a");
+    expect([listed(), library.filter.category_id]).toEqual([["ai", "models"], "models"]);
+    await change("b");
+    expect([listed(), library.filter.category_id]).toEqual([["ai", "tools"], null]);
+  });
   it("marks catalog changes as waiting only while a check is pending", async () => {
     let finish!: () => void;
     const catalog = { sources: [], categories: [] };

@@ -4,8 +4,6 @@ import Models from "./Models.svelte";
 import {
   byMonth,
   olderTimestamp,
-  price,
-  tokens,
   type ReleasedModel,
 } from "./models";
 import { library as lib } from "./state.svelte";
@@ -15,9 +13,6 @@ const model = (change: Partial<ReleasedModel> = {}): ReleasedModel => ({
   lab: "acme",
   name: "Acme 2",
   released: "2026-12-21",
-  context: 1048576,
-  input_price: 2.5,
-  output_price: 10,
   open_weights: false,
   preview: false,
   retired: false,
@@ -115,7 +110,7 @@ it("lists releases with their date, and only the chosen lab's", () => {
   open();
   const rows = () =>
     [...document.querySelectorAll(".released li")].map((row) => row.textContent!.replace(/\s+/g, " ").trim());
-  expect(rows()[0]).toMatch(/^21 Dec .*Acme 2 Acme .*1M context.*\$2\.50 in · \$10 out/);
+  expect(rows()[0]).toMatch(/^21 Dec .*Acme 2 Acme/);
   expect(rows()[1]).toContain("Preview");
   const show = (name: string) => {
     [...document.querySelectorAll<HTMLButtonElement>(".views button")].find((button) => button.textContent!.trim() === name)!.click();
@@ -158,10 +153,6 @@ it("groups by month and shortens numbers", () => {
     ["December 2026", 2],
     ["December 2025", 1],
   ]);
-  expect([1048576, 1050000, 262144, 128000, 512, null].map(tokens)).toEqual(["1M", "1.05M", "256K", "128K", "512", null]);
-  expect(price(model({ input_price: 0.075, output_price: 0.3 }))).toBe("$0.075 in · $0.30 out");
-  expect(price(model({ input_price: 0, output_price: 0 }))).toBe("Free");
-  expect(price(model({ output_price: null }))).toBeNull();
   expect(
     olderTimestamp("2026-12-27T11:00:00.5Z", "2026-12-27T11:00:00Z"),
   ).toBe("2026-12-27T11:00:00Z");

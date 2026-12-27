@@ -11,7 +11,7 @@ A fast Windows app for following the release notes and changelogs of the softwar
 - **Pick what to follow** from a built-in library of 38 sources: AI coding tools, assistants, models, local AI, developer tools and browsers.
 - **Add anything else** by pasting a link to a GitHub repository, an RSS or Atom feed, or a page that has one. Other changelog pages can be set up by hand.
 - **Tidy notes:** each release is sorted into New Features, Improved, Fixed and so on. *Show original* brings back the publisher's own order and headings. It isn't a copy of the page: every note is cleaned up and saved as plain formatted text.
-- **Track AI models** (optional): which are out, with dates and prices, and which are rumoured, with a rating and the evidence.
+- **Track AI models** (optional): which are out, with dates, and which are rumoured, with a rating and the evidence.
 - **Search** every saved note, and work from the keyboard (`Ctrl+K` for commands, `?` for the shortcuts).
 - **Works offline:** notes are saved on your computer and stay readable when a source can't be reached. A source you add starts with its five newest notes, and notes are kept for 12 months.
 

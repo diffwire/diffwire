@@ -61,31 +61,6 @@ export function byMonth(models: ReleasedModel[]) {
 }
 
 /** Sizes in powers of two are sold by their round name: 1048576 is 1M and 262144 is 256K. */
-export function tokens(count: number | null) {
-  if (!count) return null;
-  const size = count % 32768 ? 1000 : 1024;
-  if (count < size) return String(count);
-  if (count < size * size) return Math.round(count / size) + "K";
-  return Number((count / size / size).toFixed(2)) + "M";
-}
-
-const dollars = (amount: number) =>
-  "$" +
-  (Number.isInteger(amount)
-    ? amount
-    : amount.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 3,
-      }));
-
-/** Prices for a million tokens in and out. */
-export function price(model: ReleasedModel) {
-  const { input_price, output_price } = model;
-  if (input_price === null || output_price === null) return null;
-  if (!input_price && !output_price) return "Free";
-  return `${dollars(input_price)} in · ${dollars(output_price)} out`;
-}
-
 /** Labs from the bundled list plus any unknown lab IDs present in fetched items. */
 export function allLabs(tracker: ModelTracker) {
   const known = new Set(tracker.labs.map((lab) => lab.id));

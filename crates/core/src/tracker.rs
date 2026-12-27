@@ -46,11 +46,6 @@ pub struct ReleasedModel {
     pub name: String,
     #[specta(type = String)]
     pub released: Date,
-    /// How many tokens it can read.
-    pub context: Option<u32>,
-    /// US dollars per million tokens.
-    pub input_price: Option<f64>,
-    pub output_price: Option<f64>,
     pub open_weights: bool,
     /// Still being tried out, such as a beta.
     pub preview: bool,
@@ -267,9 +262,6 @@ mod tests {
             lab: "acme".into(),
             name: name.into(),
             released,
-            context: None,
-            input_price: None,
-            output_price: None,
             open_weights: false,
             preview: false,
             retired: false,

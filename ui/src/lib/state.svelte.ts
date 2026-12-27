@@ -302,6 +302,19 @@ class Library {
   categories = $derived(
     new Map(this.catalog.categories.map((category) => [category.id, category])),
   );
+  /** Categories with a followed source in them, or in one below them. */
+  usedCategories = $derived.by(() => {
+    const used = new Set<string>();
+    for (const source of this.catalog.sources) {
+      if (!source.followed) continue;
+      for (let id of source.categories as (string | null)[])
+        while (id && !used.has(id)) {
+          used.add(id);
+          id = this.categories.get(id)?.parent ?? null;
+        }
+    }
+    return this.catalog.categories.filter(({ id }) => used.has(id));
+  });
   title = $derived(
     this.showingModels
       ? "Models"
@@ -538,7 +551,8 @@ class Library {
     const { source_id, category_id } = this.filter;
     if (
       (source_id && !this.sources.has(source_id)) ||
-      (category_id && !this.categories.has(category_id))
+      (category_id &&
+        !this.usedCategories.some(({ id }) => id === category_id))
     )
       this.filter = { ...this.filter, category_id: null, source_id: null };
     await Promise.all([this.count(), this.status(), this.reload()]);

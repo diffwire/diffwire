@@ -8,10 +8,8 @@
     byMonth,
     listedLabs,
     longDay,
-    price,
     ratings,
     shortDay,
-    tokens,
     website,
   } from "./models";
   import type { ListCheck_Serialize as ListCheck } from "./bindings";
@@ -185,10 +183,7 @@
           </ul>
         {/if}
         {#if view !== "rumoured"}
-          <div class="released-head">
-            <h2>Released</h2>
-            <small>Prices in US dollars per million tokens</small>
-          </div>
+          <h2>Released</h2>
           {@render outdated(tracker?.released_check, "the released models")}
           {#each months as { label, models } (label)}
             <h3 class="month">{label}</h3>
@@ -210,13 +205,6 @@
                         >Open weights</span
                       >{/if}
                   </span>
-                  <small class="context" title="Context window">
-                    {#if tokens(model.context)}{tokens(model.context)}
-                      <span class="wide">context</span>{/if}
-                  </small>
-                  <small class="price" title="US dollars per million tokens">
-                    {price(model)}
-                  </small>
                 </li>
               {/each}
             </ul>

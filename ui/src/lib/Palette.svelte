@@ -111,7 +111,7 @@
           updates.check();
         },
       },
-      ...lib.catalog.categories.map((category) => ({
+      ...lib.usedCategories.map((category) => ({
         group: "Categories",
         icon: Folder,
         label: category.label,

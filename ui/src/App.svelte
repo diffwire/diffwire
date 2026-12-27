@@ -154,6 +154,7 @@
           text: lib.checkingModels
             ? "Checking…"
             : checkStatus(0, 0, lib.modelsChecked, lib.now),
+          hint: "Check for new rumours and released models",
           refresh: () => lib.refreshModels(true),
         }
       : {
@@ -166,6 +167,7 @@
             lib.health.checked,
             lib.now,
           ),
+          hint: "Check every source for new releases",
           refresh: () => lib.refresh(all),
         },
   );
@@ -350,7 +352,12 @@
       <small class="ml-auto" title={"Last checked " + exact(checks.checked)}>
         {checks.text}
       </small>
-      <button class="outline" onclick={checks.refresh} disabled={checks.busy}>
+      <button
+        class="outline"
+        title={checks.hint}
+        onclick={checks.refresh}
+        disabled={checks.busy}
+      >
         <RefreshCw class={checks.busy ? "spin" : ""} /> Refresh
       </button>
     {/if}

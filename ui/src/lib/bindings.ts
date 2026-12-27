@@ -368,7 +368,7 @@ export type ModelTracker_Deserialize = {
 	/**  The most solid first, then the one with the latest news. */
 	rumours: RatedRumour_Deserialize[],
 	/**  The newest first. */
-	released: ReleasedModel_Deserialize[],
+	released: ReleasedModel[],
 	rumour_check: ListCheck_Deserialize,
 	released_check: ListCheck_Deserialize,
 };
@@ -379,7 +379,7 @@ export type ModelTracker_Serialize = {
 	/**  The most solid first, then the one with the latest news. */
 	rumours: RatedRumour_Serialize[],
 	/**  The newest first. */
-	released: ReleasedModel_Serialize[],
+	released: ReleasedModel[],
 	rumour_check: ListCheck_Serialize,
 	released_check: ListCheck_Serialize,
 };
@@ -614,34 +614,10 @@ export type Release_Serialize = {
 };
 
 /**  A model that its lab offers. */
-export type ReleasedModel = ReleasedModel_Serialize | ReleasedModel_Deserialize;
-
-/**  A model that its lab offers. */
-export type ReleasedModel_Deserialize = {
+export type ReleasedModel = {
 	lab: string,
 	name: string,
 	released: string,
-	/**  How many tokens it can read. */
-	context?: number | null,
-	/**  US dollars per million tokens. */
-	input_price?: number | null,
-	output_price?: number | null,
-	open_weights: boolean,
-	/**  Still being tried out, such as a beta. */
-	preview: boolean,
-	retired: boolean,
-};
-
-/**  A model that its lab offers. */
-export type ReleasedModel_Serialize = {
-	lab: string,
-	name: string,
-	released: string,
-	/**  How many tokens it can read. */
-	context: number | null,
-	/**  US dollars per million tokens. */
-	input_price: number | null,
-	output_price: number | null,
 	open_weights: boolean,
 	/**  Still being tried out, such as a beta. */
 	preview: boolean,

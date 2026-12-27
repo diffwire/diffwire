@@ -124,8 +124,8 @@
   </Menu.Root>
 {/snippet}
 {#snippet tree(parent: string | null)}
-  {#each lib.catalog.categories.filter((category) => category.parent === parent) as category (category.id)}
-    {@const children = lib.catalog.categories.some(
+  {#each lib.usedCategories.filter((category) => category.parent === parent) as category (category.id)}
+    {@const children = lib.usedCategories.some(
       (child) => child.parent === category.id,
     )}
     {@const scope = { ...all, category_id: category.id }}
@@ -191,8 +191,10 @@
     >
       <Radar /> Models
     </button>
-    <h2>Categories</h2>
-    {@render tree(null)}
+    {#if lib.usedCategories.length}
+      <h2>Categories</h2>
+      {@render tree(null)}
+    {/if}
     <h2>Sources</h2>
     {#each lib.catalog.sources.filter((source) => source.followed) as source (source.id)}
       {@const sync = lib.health.sources.find(

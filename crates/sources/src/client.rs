@@ -15,7 +15,7 @@ use std::{
 use url::Url;
 
 pub(crate) const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
-/// The list of released models holds every provider's prices, and keeps growing.
+/// The list of released models holds every provider's copies, and keeps growing.
 pub(crate) const MAX_MODELS_BYTES: usize = 32 * 1024 * 1024;
 pub(super) const MAX_ARTICLE_BYTES: usize = 32 * 1024 * 1024;
 pub(super) const MAX_REQUESTS: usize = 4;

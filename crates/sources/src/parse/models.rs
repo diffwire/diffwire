@@ -52,19 +52,6 @@ struct Model {
     #[serde(default)]
     open_weights: bool,
     status: Option<String>,
-    limit: Option<Limit>,
-    cost: Option<Cost>,
-}
-
-#[derive(Deserialize)]
-struct Limit {
-    context: Option<u32>,
-}
-
-#[derive(Deserialize)]
-struct Cost {
-    input: Option<f64>,
-    output: Option<f64>,
 }
 
 impl Model {
@@ -112,21 +99,10 @@ pub fn released(raw: &str, labs: &[Lab]) -> Result<Vec<ReleasedModel>> {
         let mut names = HashSet::new();
         models.retain(|model| names.insert(model_key(&model.name)));
         found.extend(models.into_iter().map(|model| {
-            let cost = model.cost.as_ref();
             let original = dates.get(&(lab.owner().to_owned(), model_key(&model.name)));
             ReleasedModel {
                 lab: lab.id.clone(),
                 released: original.copied().unwrap_or(model.release_date),
-                context: model
-                    .limit
-                    .and_then(|limit| limit.context)
-                    .filter(|tokens| *tokens > 0),
-                input_price: cost
-                    .and_then(|cost| cost.input)
-                    .filter(|price| *price >= 0.0),
-                output_price: cost
-                    .and_then(|cost| cost.output)
-                    .filter(|price| *price >= 0.0),
                 open_weights: model.open_weights,
                 preview: matches!(model.status.as_deref(), Some("alpha" | "beta")),
                 retired: model.status.as_deref() == Some("deprecated"),
@@ -190,13 +166,7 @@ mod tests {
         );
         let acme = &models[0];
         assert_eq!(acme.released, jiff::civil::date(2026, 11, 3));
-        assert_eq!(acme.context, Some(1_000_000));
-        assert_eq!(
-            (acme.input_price, acme.output_price),
-            (Some(2.5), Some(10.0))
-        );
         assert!(models[1].preview && models[2].retired);
-        assert_eq!((models[2].context, models[2].input_price), (None, None));
         assert!(models[3].open_weights);
         assert!(released(r#"{"providers":{}}"#, &labs).is_err());
     }
@@ -228,10 +198,10 @@ mod tests {
     }
 
     #[test]
-    fn blank_names_and_negative_prices_are_ignored() {
+    fn blank_names_are_ignored() {
         let raw = r#"{"providers":{"acme":{"models":{
             "blank":{"id":"blank","name":"  ","release_date":"2026-11-03"},
-            "neg":{"id":"neg","name":"Acme Neg","release_date":"2026-11-03","cost":{"input":-1.0,"output":2.0}}
+            "named":{"id":"named","name":"Acme 1","release_date":"2026-11-03"}
         }}}}"#;
         let labs = [Lab {
             id: "acme".into(),
@@ -240,10 +210,6 @@ mod tests {
         }];
         let models = released(raw, &labs).unwrap();
         assert_eq!(models.len(), 1);
-        assert_eq!(models[0].name, "Acme Neg");
-        assert_eq!(
-            (models[0].input_price, models[0].output_price),
-            (None, Some(2.0))
-        );
+        assert_eq!(models[0].name, "Acme 1");
     }
 }

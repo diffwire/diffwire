@@ -53,9 +53,20 @@
   --font-mono: JetBrains, monospace;
 }
 * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
   border-color: var(--border);
+}
+/* A slim thumb without arrows or a track. It stays visible, to show that there is more. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border) content-box;
+  border: 3px solid transparent;
+  border-radius: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
 }
 body {
   background: var(--background);
@@ -289,12 +300,16 @@ body.resizing * {
   user-select: none !important;
 }
 aside {
-  padding: 14px 10px 8px;
+  --inset: 10px;
+  padding: 14px var(--inset) 8px;
 }
+/* Reaches both edges. The rows keep their width, as the scrollbar has the right margin. */
 nav {
   flex: 1;
   overflow: auto;
-  margin-bottom: 8px;
+  scrollbar-gutter: stable;
+  margin: 0 calc(-1 * var(--inset)) 8px;
+  padding: 0 0 8px var(--inset);
   border-bottom: 1px solid var(--border);
 }
 .nav {
@@ -843,7 +858,7 @@ select {
 }
 @media (max-width: 1100px) {
   aside {
-    padding-inline: 6px;
+    --inset: 6px;
   }
   .nav {
     font-size: 12px;
@@ -1592,14 +1607,7 @@ mark {
   line-height: 26px;
   font-weight: 600;
 }
-.released-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 16px;
-}
-.released-head:not(:first-child) {
+.models-page h2:not(:first-child) {
   margin-top: 32px;
 }
 .models-page h3 {
@@ -1686,7 +1694,7 @@ mark {
 }
 .released li {
   display: grid;
-  grid-template-columns: 48px 19px minmax(0, 1fr) auto 144px;
+  grid-template-columns: 48px 19px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-height: 34px;
@@ -1698,10 +1706,6 @@ mark {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-}
-.context,
-.price {
-  text-align: right;
 }
 .models-none {
   padding: 16px 0;
