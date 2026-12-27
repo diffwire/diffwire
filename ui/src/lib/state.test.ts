@@ -124,6 +124,7 @@ const settings = {
   update_checks: "automatic",
   tidy_notes: "on",
   track_models: "off",
+  model_notifications: "off",
 } as const;
 
 describe("the open view", () => {
@@ -484,6 +485,10 @@ describe("the open view", () => {
       labs: [],
       rumours: [],
       released: [],
+      rhythms: {},
+      changes: [],
+      watches: [],
+      model_notifications: "off" as const,
       rumour_check: { updated: null, error },
       released_check: { updated: null, error: null },
     });

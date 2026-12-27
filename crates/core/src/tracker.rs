@@ -1,8 +1,8 @@
 //! The model tracker: which AI models are out, which are rumoured, and how solid a rumour is.
-use crate::{AppError, WireTimestamp, https_url, model::text_enum};
+use crate::{AppError, ModelNotifications, WireTimestamp, https_url, model::text_enum};
 use jiff::{ToSpan, civil::Date};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Every released model, by maker and by provider. See https://models.dev.
 pub const MODELS_URL: &str = "https://models.dev/catalog.json";
@@ -41,7 +41,7 @@ impl Lab {
 
 /// A model that its lab offers.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
-pub struct ReleasedModel {
+pub struct ModelListing {
     pub lab: String,
     pub name: String,
     #[specta(type = String)]
@@ -50,6 +50,22 @@ pub struct ReleasedModel {
     /// Still being tried out, such as a beta.
     pub preview: bool,
     pub retired: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
+pub struct ReleasedModel {
+    #[serde(flatten)]
+    pub model: ModelListing,
+    pub key: String,
+    pub stories: Vec<ModelStory>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
+pub struct ModelStory {
+    #[serde(flatten)]
+    pub rumour: Rumour,
+    pub rating: Option<RumourRating>,
+    pub days_to_release: Option<i32>,
 }
 
 text_enum! {
@@ -94,6 +110,8 @@ pub struct Rumour {
     pub id: String,
     pub lab: String,
     pub name: String,
+    /// The actual name, if it shipped under another one.
+    pub released_as: Option<String>,
     pub summary: String,
     pub expected: Option<Expected>,
     /// When someone last looked for news about it.
@@ -112,13 +130,20 @@ text_enum! {
 }
 
 impl Rumour {
+    /// Prefer the stated release name when both names appear in the catalogue.
+    pub fn release_keys(&self) -> impl Iterator<Item = (String, String)> {
+        self.released_as
+            .iter()
+            .chain([&self.name])
+            .map(|name| (self.lab.clone(), model_key(name)))
+    }
+
     pub fn rating(&self) -> RumourRating {
-        let count = |kind| {
-            self.evidence
-                .iter()
-                .filter(|item| item.kind == kind)
-                .count()
-        };
+        Self::rate(self.evidence.iter())
+    }
+
+    fn rate<'a>(evidence: impl Iterator<Item = &'a Evidence> + Clone) -> RumourRating {
+        let count = |kind| evidence.clone().filter(|item| item.kind == kind).count();
         if count(EvidenceKind::Official) > 0 {
             RumourRating::Confirmed
         } else if count(EvidenceKind::Sighting) > 0 {
@@ -136,7 +161,11 @@ impl Rumour {
         let mut links = HashSet::new();
         nonempty(&self.id)
             && nonempty(&self.lab)
-            && nonempty(&self.name)
+            && !model_key(&self.name).is_empty()
+            && self
+                .released_as
+                .as_deref()
+                .is_none_or(|name| !model_key(name).is_empty())
             && nonempty(&self.summary)
             && self
                 .expected
@@ -156,10 +185,66 @@ impl Rumour {
 pub struct RatedRumour {
     #[serde(flatten)]
     pub rumour: Rumour,
+    pub key: String,
     pub rating: RumourRating,
     /// The time it was expected by has passed.
     pub overdue: bool,
     pub stale: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct LabRhythm {
+    #[specta(type = String)]
+    pub last_release: Date,
+    pub gaps: Option<ReleaseGaps>,
+}
+
+/// The middle half of historical gaps in days.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct ReleaseGaps {
+    pub count: u32,
+    pub low: i32,
+    pub high: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+pub struct ModelWatch {
+    pub lab: String,
+    /// None watches the whole lab.
+    pub key: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct ModelChange {
+    /// Increasing insertion id. Pass the newest visible id when marking changes seen.
+    pub id: String,
+    pub at: WireTimestamp,
+    pub lab: String,
+    pub key: String,
+    pub name: String,
+    pub seen: bool,
+    #[serde(flatten)]
+    pub change: ModelChangeKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ModelChangeKind {
+    NewRumour,
+    RatingChanged {
+        from: RumourRating,
+        to: RumourRating,
+    },
+    TimingChanged {
+        from: Option<Expected>,
+        to: Option<Expected>,
+    },
+    NewDenial {
+        evidence: Evidence,
+    },
+    Released {
+        rumour_ids: Vec<String>,
+    },
 }
 
 /// What the tracker shows.
@@ -170,6 +255,12 @@ pub struct ModelTracker {
     pub rumours: Vec<RatedRumour>,
     /// The newest first.
     pub released: Vec<ReleasedModel>,
+    /// By lab id, for labs with at least one dated release.
+    pub rhythms: BTreeMap<String, LabRhythm>,
+    /// Newest first.
+    pub changes: Vec<ModelChange>,
+    pub watches: Vec<ModelWatch>,
+    pub model_notifications: ModelNotifications,
     pub rumour_check: ListCheck,
     pub released_check: ListCheck,
 }
@@ -193,22 +284,105 @@ pub fn model_key(name: &str) -> String {
         .join(" ")
 }
 
+/// Join the complete lists before applying any display cutoff. Both the log and the
+/// window use this match, even when the lab shipped under a different name.
+pub fn settle_rumours(
+    rumours: Vec<Rumour>,
+    models: Vec<ModelListing>,
+) -> (Vec<Rumour>, Vec<ReleasedModel>) {
+    let mut index = HashMap::new();
+    let mut released: Vec<_> = models
+        .into_iter()
+        .enumerate()
+        .map(|(i, model)| {
+            let key = model_key(&model.name);
+            index.insert((model.lab.clone(), key.clone()), i);
+            ReleasedModel {
+                model,
+                key,
+                stories: Vec::new(),
+            }
+        })
+        .collect();
+    let mut pending = Vec::new();
+    for rumour in rumours {
+        let found = rumour.release_keys().find_map(|key| index.get(&key));
+        let Some(&i) = found else {
+            pending.push(rumour);
+            continue;
+        };
+        let release = &mut released[i];
+        let days_to_release = rumour
+            .evidence
+            .iter()
+            .map(|item| item.date)
+            .min()
+            .filter(|first| *first < release.model.released)
+            .map(|first| (release.model.released - first).get_days());
+        let prior = rumour
+            .evidence
+            .iter()
+            .filter(|item| item.date < release.model.released);
+        let rating = days_to_release.map(|_| Rumour::rate(prior));
+        release.stories.push(ModelStory {
+            rating,
+            rumour,
+            days_to_release,
+        });
+    }
+    (pending, released)
+}
+
+fn rhythms(models: &[ModelListing], today: Date) -> BTreeMap<String, LabRhythm> {
+    let mut labs = BTreeMap::<_, BTreeSet<_>>::new();
+    for model in models.iter().filter(|model| model.released <= today) {
+        labs.entry(model.lab.clone())
+            .or_default()
+            .insert(model.released);
+    }
+    let since = today.saturating_sub(24.months());
+    let recent = today.saturating_sub(RELEASED_MONTHS.months());
+    labs.into_iter()
+        .filter_map(|(lab, days)| {
+            let last_release = *days.last()?;
+            let days: Vec<_> = days.range(since..).copied().collect();
+            let gaps = (days.len() >= 9 && days[days.len() - 4] >= recent).then(|| {
+                let mut gaps: Vec<_> = days
+                    .windows(2)
+                    .map(|pair| (pair[1] - pair[0]).get_days())
+                    .collect();
+                gaps.sort_unstable();
+                // Inclusive quartiles: interpolate at p * (n - 1), then round outwards.
+                let quartile = |q: usize| {
+                    let rank = q * (gaps.len() - 1);
+                    let (i, fraction) = (rank / 4, (rank % 4) as i32);
+                    gaps[i] * (4 - fraction) + gaps[i + 1] * fraction
+                };
+                ReleaseGaps {
+                    count: gaps.len() as u32,
+                    low: quartile(1) / 4,
+                    high: (quartile(3) + 3) / 4,
+                }
+            });
+            Some((lab, LabRhythm { last_release, gaps }))
+        })
+        .collect()
+}
+
 impl ModelTracker {
     pub fn new(
         labs: Vec<Lab>,
         rumours: Vec<Rumour>,
-        mut released: Vec<ReleasedModel>,
+        models: Vec<ModelListing>,
         today: Date,
     ) -> Self {
-        let out: HashSet<_> = released
-            .iter()
-            .map(|model| (model.lab.as_str(), model_key(&model.name)))
-            .collect();
+        let rhythms = rhythms(&models, today);
+        let (rumours, mut released) = settle_rumours(rumours, models);
         let stale_before = today.saturating_sub(STALE_DAYS.days());
         let mut rumours: Vec<_> = rumours
             .into_iter()
-            .filter(|rumour| !out.contains(&(rumour.lab.as_str(), model_key(&rumour.name))))
             .map(|rumour| RatedRumour {
+                key: model_key(&rumour.name),
                 rating: rumour.rating(),
                 overdue: (rumour.expected.as_ref())
                     .and_then(|expected| expected.by)
@@ -220,12 +394,21 @@ impl ModelTracker {
         let latest = |rated: &RatedRumour| rated.rumour.evidence.iter().map(|item| item.date).max();
         rumours.sort_by_key(|rated| (rated.rating as u8, std::cmp::Reverse(latest(rated))));
         let since = today.saturating_sub(RELEASED_MONTHS.months());
-        released.retain(|model| model.released >= since);
-        released.sort_by(|a, b| (b.released.cmp(&a.released)).then_with(|| a.name.cmp(&b.name)));
+        released.retain(|item| item.model.released >= since);
+        released.sort_by(|a, b| {
+            b.model
+                .released
+                .cmp(&a.model.released)
+                .then_with(|| a.model.name.cmp(&b.model.name))
+        });
         Self {
             labs,
             rumours,
             released,
+            rhythms,
+            changes: Vec::new(),
+            watches: Vec::new(),
+            model_notifications: ModelNotifications::default(),
             rumour_check: ListCheck::default(),
             released_check: ListCheck::default(),
         }
@@ -249,6 +432,7 @@ mod tests {
     fn rumour(name: &str, kinds: &[EvidenceKind]) -> Rumour {
         Rumour {
             id: model_key(name),
+            released_as: None,
             lab: "acme".into(),
             name: name.into(),
             summary: "A model".into(),
@@ -257,8 +441,8 @@ mod tests {
             evidence: kinds.iter().map(|kind| evidence(*kind)).collect(),
         }
     }
-    fn released(name: &str, released: Date) -> ReleasedModel {
-        ReleasedModel {
+    fn released(name: &str, released: Date) -> ModelListing {
+        ModelListing {
             lab: "acme".into(),
             name: name.into(),
             released,
@@ -268,6 +452,130 @@ mod tests {
         }
     }
     const TODAY: Date = date(2026, 12, 27);
+
+    #[test]
+    fn the_window_gets_each_story_under_the_name_that_shipped() {
+        let mut early = serde_json::to_value(rumour("Secret", &[EvidenceKind::Claim])).unwrap();
+        early["released_as"] = "FLASH-5.5".into();
+        let tracker = ModelTracker::new(
+            vec![],
+            vec![
+                serde_json::from_value(early).unwrap(),
+                rumour("Flash 5.5", &[EvidenceKind::Official]),
+            ],
+            vec![released("Flash 5.5", TODAY)],
+            TODAY,
+        );
+        assert!(tracker.rumours.is_empty());
+        let wire = serde_json::to_value(tracker).unwrap();
+        let stories = wire["released"][0]["stories"].as_array().unwrap();
+        assert_eq!(stories.len(), 2);
+        assert_eq!(stories[0]["days_to_release"], 26);
+        assert_eq!(stories[0]["summary"], "A model");
+    }
+
+    #[test]
+    fn the_last_release_can_be_older_than_the_display_window() {
+        let tracker = ModelTracker::new(
+            vec![],
+            vec![],
+            vec![
+                released("Old", date(2024, 1, 1)),
+                released("Future", date(2027, 1, 1)),
+            ],
+            TODAY,
+        );
+        let wire = serde_json::to_value(tracker).unwrap();
+        assert_eq!(wire["rhythms"]["acme"]["last_release"], "2024-01-01");
+        assert!(wire["rhythms"]["acme"]["gaps"].is_null());
+    }
+
+    #[test]
+    fn a_story_keeps_the_first_evidence_and_the_stated_timing() {
+        let mut item = rumour("Early", &[EvidenceKind::Claim, EvidenceKind::Report]);
+        item.evidence[1].date = date(2026, 11, 1);
+        item.expected = Some(Expected {
+            text: "Soon".into(),
+            who: "Jo".into(),
+            by: None,
+        });
+        let release = |date| {
+            let tracker = ModelTracker::new(
+                vec![],
+                vec![item.clone()],
+                vec![released("Early", date)],
+                TODAY,
+            );
+            tracker.released[0].stories[0].clone()
+        };
+        assert_eq!(release(TODAY).rumour, item);
+        assert_eq!(release(TODAY).days_to_release, Some(56));
+        assert_eq!(release(date(2026, 11, 1)).days_to_release, None);
+        assert_eq!(release(date(2026, 10, 31)).days_to_release, None);
+    }
+
+    #[test]
+    fn an_old_release_still_settles_a_rumour_and_an_alias_is_lab_specific() {
+        let mut item = rumour("Early", &[EvidenceKind::Claim]);
+        item.released_as = Some("Final".into());
+        let mut model = released("Final", date(2024, 12, 27));
+        let tracker = ModelTracker::new(vec![], vec![item.clone()], vec![model.clone()], TODAY);
+        assert!(tracker.rumours.is_empty() && tracker.released.is_empty());
+        model.lab = "elsewhere".into();
+        let tracker = ModelTracker::new(
+            vec![],
+            vec![item.clone()],
+            vec![model, released("Early", TODAY)],
+            TODAY,
+        );
+        assert_eq!(tracker.released[0].stories[0].rumour, item);
+        item.released_as = Some("   ".into());
+        assert!(!item.is_valid());
+    }
+
+    #[test]
+    fn rhythm_uses_distinct_days_in_two_inclusive_windows_per_lab() {
+        // Gaps are 1, 3, 6, 9, 346, 11, 16, 30. Quartiles are 5.25 and 19.5.
+        let start = date(2024, 12, 27);
+        let mut models: Vec<_> = [0, 1, 4, 10, 19, 365, 376, 392, 422]
+            .into_iter()
+            .map(|offset| released(&format!("Version {offset}"), start + offset.days()))
+            .collect();
+        models.push(released("Variant", start));
+        models.push(released("Too early", start - 1.day()));
+        models.push(released("Future", TODAY + 1.day()));
+        models.push(ModelListing {
+            lab: "other".into(),
+            ..released("Other", TODAY)
+        });
+        models.reverse();
+        let tracker = ModelTracker::new(vec![], vec![], models.clone(), TODAY);
+        assert_eq!(
+            tracker.rhythms["acme"].gaps,
+            Some(ReleaseGaps {
+                count: 8,
+                low: 5,
+                high: 20
+            })
+        );
+        assert_eq!(tracker.rhythms["acme"].last_release, start + 422.days());
+        assert!(tracker.rhythms["other"].gaps.is_none());
+        assert_eq!(
+            tracker
+                .released
+                .iter()
+                .filter(|item| item.model.lab == "acme" && item.model.released <= TODAY)
+                .count(),
+            4
+        );
+        models.retain(|model| model.released != start + 1.day());
+        assert!(rhythms(&models, TODAY)["acme"].gaps.is_none());
+        models.push(released("Extra", start + 2.days()));
+        models.push(released("Another", start + 3.days()));
+        assert!(rhythms(&models, TODAY + 1.day())["acme"].gaps.is_some());
+        models.retain(|model| model.name != "Future");
+        assert!(rhythms(&models, TODAY + 1.day())["acme"].gaps.is_none());
+    }
 
     #[test]
     fn the_best_evidence_sets_the_rating_and_the_order() {
@@ -314,7 +622,7 @@ mod tests {
         assert_eq!(names(vec![released("Neon", day)]).len(), 2);
         assert_eq!(names(vec![released("Flash 55", day)]).len(), 2);
         assert_eq!(names(vec![released("flash 5.5", day)]), ["Neon 2"]);
-        let elsewhere = ReleasedModel {
+        let elsewhere = ModelListing {
             lab: "other".into(),
             ..released("Neon 2", day)
         };
@@ -348,7 +656,11 @@ mod tests {
             released("New A", date(2026, 12, 1)),
         ];
         let tracker = ModelTracker::new(Vec::new(), Vec::new(), models, TODAY);
-        let names: Vec<_> = tracker.released.iter().map(|model| &model.name).collect();
+        let names: Vec<_> = tracker
+            .released
+            .iter()
+            .map(|item| &item.model.name)
+            .collect();
         assert_eq!(names, ["New A", "New B", "Year"]);
     }
 

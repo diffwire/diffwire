@@ -55,6 +55,11 @@
       hint: "Downloads lists from models.dev and Diffwire’s GitHub repository",
       options: { off: "Off", on: "On" },
     },
+    model_notifications: {
+      label: "Windows notifications for models and labs you watch",
+      hint: "One notification per check, unless you’re looking at Models",
+      options: { off: "Off", on: "On" },
+    },
   } satisfies {
     [Key in GeneralKey]: {
       label: string;
@@ -131,6 +136,7 @@
                 </small>{/if}
             </span>
             <select
+              disabled={key === "model_notifications" && prefs.track_models !== "on"}
               value={prefs[key]}
               onchange={(event) =>
                 lib.save({ [key]: event.currentTarget.value })}

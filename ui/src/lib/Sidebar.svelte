@@ -82,10 +82,10 @@
   let filter = $derived(lib.showingModels ? undefined : lib.filter);
 </script>
 
-{#snippet count(value?: number)}
+{#snippet count(value?: number, description = "unread")}
   {#if value}<small
       class="count"
-      aria-label={value + " unread"}
+      aria-label={value + " " + description}
       title={String(value)}
     >
       {value > 99 ? "99+" : value}
@@ -194,6 +194,9 @@
       onclick={() => lib.openModels()}
     >
       <Radar /> Models
+      {#if prefs?.track_models === "on"}
+        {@render count(lib.modelIndex.dots.size, "models with unseen changes")}
+      {/if}
     </button>
     {#if lib.usedCategories.length}
       <h2>Categories</h2>

@@ -51,7 +51,7 @@
     applySearch("");
   }
   function cycle(back: boolean) {
-    const regions = ["header", "nav", "main section", "article"]
+    const regions = ["header", "nav", "main > section", "main > article"]
       .map((selector) => document.querySelector(selector))
       .filter((region) => !!region);
     const current = regions.findIndex((region) =>
@@ -85,7 +85,7 @@
     mainWidth = mainEl.clientWidth || mainWidth;
     const aside = mainEl.querySelector("aside");
     if (aside) sidebarWidth = aside.getBoundingClientRect().width;
-    const section = mainEl.querySelector("section:not(.models)");
+    const section = mainEl.querySelector(":scope > section:not(.models)");
     if (section) measuredFeedWidth = section.getBoundingClientRect().width;
   }
   function startDrag(event: PointerEvent) {
@@ -173,6 +173,9 @@
   );
   $effect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
+  });
+  $effect(() => {
+    commands.setModelsOpen(lib.showingModels).catch(lib.report);
   });
   function focus() {
     lib.focused = document.hasFocus() && !document.hidden;
@@ -402,7 +405,7 @@
       : undefined}
   >
     <Sidebar {light} />
-    {#if lib.showingModels}<Models />{:else}
+    {#if lib.showingModels}{#key lib.modelPage}<Models />{/key}{:else}
       <FeedList bind:this={list} />
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

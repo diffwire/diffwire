@@ -39,6 +39,7 @@ static STEPS: LazyLock<Vec<M<'static>>> = LazyLock::new(|| {
         M::up(include_str!("../migrations/023_release_content_index.sql")),
         M::up(include_str!("../migrations/024_host_cooldowns.sql")),
         M::up(include_str!("../migrations/025_model_tracker.sql")),
+        M::up(include_str!("../migrations/026_model_changes.sql")),
     ]
 });
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| Migrations::from_slice(&STEPS));
@@ -75,7 +76,7 @@ impl Database {
         }
         // Housekeeping can wait. A full disk must not stop the notes from opening.
         let pruned = db.prune_expired(at).map(drop);
-        for result in [pruned, db.tidy().map(drop)] {
+        for result in [pruned, db.prune_model_changes(at), db.tidy().map(drop)] {
             if let Err(error) = result {
                 tracing::warn!(%error, "Startup housekeeping failed");
             }
@@ -152,6 +153,36 @@ mod tests {
                 .unwrap(),
             STEPS.len() as i32
         );
+    }
+
+    #[test]
+    fn migration_026_keeps_the_model_cache_and_only_compares_an_enabled_tracker() {
+        for enabled in [false, true] {
+            let mut conn = Connection::open_in_memory().unwrap();
+            Migrations::from_slice(&STEPS[..25])
+                .to_latest(&mut conn)
+                .unwrap();
+            if enabled {
+                conn.execute(
+                    "INSERT INTO app_meta(key,value) VALUES('track_models','on')",
+                    [],
+                )
+                .unwrap();
+            }
+            let item = r#"[{"id":"a","lab":"lab","name":"A","summary":"A","checked":"2026-12-27","evidence":[]}]"#;
+            conn.execute(
+                "INSERT INTO tracker_lists(name,items_json,reader) VALUES('rumours',?,'1')",
+                [item],
+            )
+            .unwrap();
+            MIGRATIONS.to_latest(&mut conn).unwrap();
+            let db = Database(conn);
+            let list = crate::TrackerList::Rumours;
+            assert_eq!(db.tracker_check(list).unwrap().reader.is_some(), enabled);
+            let rumours = db.tracker_items::<diffwire_core::Rumour>(list).unwrap();
+            assert_eq!(rumours[0].released_as, None);
+            assert!(db.model_changes(Timestamp::UNIX_EPOCH).unwrap().is_empty());
+        }
     }
 
     #[test]

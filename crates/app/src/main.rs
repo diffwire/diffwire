@@ -81,6 +81,8 @@ fn open_app(custom_path: Option<PathBuf>) -> Result<tauri::App, Box<dyn std::err
             startup::focus_main_window(app);
         }));
     }
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_notification::init());
     let app = builder
         .plugin(navigation::guard())
         .plugin(tauri_plugin_dialog::init())
@@ -117,7 +119,10 @@ fn start(app: &tauri::App, path: &Path) -> Result<(), Box<dyn std::error::Error>
         next_poll: next_poll.clone(),
         activity: Default::default(),
         visited: Default::default(),
+        models_open: Default::default(),
     });
+    #[cfg(windows)]
+    commands::notifications::listen(app.handle());
     app.manage(update::Updates::default());
     tauri::async_runtime::spawn(update::schedule(app.handle().clone(), checks));
     let handle = app.handle().clone();

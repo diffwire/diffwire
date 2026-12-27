@@ -12,9 +12,8 @@ use diffwire_core::{
     Lab, ListCheck, MODELS_URL, ModelTracker, PollInterval, RUMOURS_URL, TrackModels,
     WireTimestamp, https_url,
 };
-use diffwire_storage::{Database, TrackerList};
+use diffwire_storage::{Database, TrackerCheck, TrackerList, TrackerUpdate};
 use jiff::{SignedDuration, Timestamp, tz::Offset};
-use serde::{Serialize, de::DeserializeOwned};
 use std::sync::Arc;
 use tokio::task::spawn_blocking;
 use url::Url;
@@ -64,6 +63,9 @@ pub fn model_tracker(db: &Database, at: Timestamp) -> Result<ModelTracker> {
     };
     tracker.rumour_check = check(TrackerList::Rumours)?;
     tracker.released_check = check(TrackerList::Released)?;
+    tracker.changes = db.model_changes(at)?;
+    tracker.watches = db.model_watches()?;
+    tracker.model_notifications = db.settings()?.model_notifications;
     Ok(tracker)
 }
 
@@ -83,61 +85,82 @@ impl RefreshService {
     ) -> Result<bool> {
         // A second request waits, and then checks freshness against when the first finished.
         let _running = self.models.lock().await;
+        let db = self.db.clone();
+        let (settings, models, rumours) = spawn_blocking(move || {
+            let db = lock(&db);
+            Ok::<_, Error>((
+                db.settings()?,
+                db.tracker_check(TrackerList::Released)?,
+                db.tracker_check(TrackerList::Rumours)?,
+            ))
+        })
+        .await??;
+        if settings.track_models == TrackModels::Off {
+            return Ok(false);
+        }
+        let at = now();
+        let fresh = freshness(force, settings.poll_interval);
+        let due = |check: TrackerCheck| {
+            // A later time means the clock was set back.
+            let recent = check.checked_at.is_some_and(|checked| {
+                let age = at.duration_since(checked);
+                !age.is_negative() && age < fresh
+            });
+            (!recent).then_some(check)
+        };
+        let (models, rumours) = (due(models), due(rumours));
+        if models.is_none() && rumours.is_none() {
+            return Ok(false);
+        }
         let labs = Lab::bundled()?;
         let (released, rumours) = tokio::join!(
             self.update_list(
-                TrackerList::Released,
+                models,
                 &addresses.released,
                 |raw| ReadReleasedModels { raw, labs },
-                force,
-                now,
+                MAX_MODELS_BYTES,
+                at,
             ),
             self.update_list(
-                TrackerList::Rumours,
+                rumours,
                 &addresses.rumours,
                 |raw| ReadRumours { raw },
-                force,
-                now,
+                MAX_RESPONSE_BYTES,
+                at,
             ),
         );
-        Ok(released? | rumours?)
+        let (db, cooldowns) = (self.db.clone(), self.client.cooldowns.clone());
+        spawn_blocking(move || {
+            let mut db = lock(&db);
+            let done = now();
+            let saved = db.save_tracker_refresh(released, rumours, READER, done);
+            if let Err(error) = save_cooldowns(&mut db, &cooldowns, done) {
+                tracing::warn!(%error, "Could not save the request limits");
+            }
+            saved
+        })
+        .await??;
+        Ok(true)
     }
 
     async fn update_list<J, T>(
         &self,
-        list: TrackerList,
+        check: Option<TrackerCheck>,
         url: &Url,
         job: impl FnOnce(Arc<str>) -> J,
-        force: bool,
-        now: impl Fn() -> Timestamp + Copy + Send + 'static,
-    ) -> Result<bool>
+        limit: usize,
+        at: Timestamp,
+    ) -> TrackerUpdate<T>
     where
         J: Job<Reply = Vec<T>>,
-        T: Serialize + DeserializeOwned + Send + 'static,
+        T: Send + 'static,
     {
-        let at = now();
-        let db = self.db.clone();
-        let (settings, check) = spawn_blocking(move || {
-            let db = lock(&db);
-            Ok::<_, Error>((db.settings()?, db.tracker_check(list)?))
-        })
-        .await??;
-        let fresh = freshness(force, settings.poll_interval);
-        let is_fresh = |checked: Timestamp| {
-            let age = at.duration_since(checked);
-            // A later time means the clock was set back.
-            !age.is_negative() && age < fresh
+        let Some(check) = check else {
+            return TrackerUpdate::Skipped;
         };
-        if settings.track_models == TrackModels::Off || check.checked_at.is_some_and(is_fresh) {
-            return Ok(false);
-        }
         let known = check.reader.as_deref() == Some(READER);
         let cache = check.cache.filter(|_| known);
         let result = async {
-            let limit = match list {
-                TrackerList::Released => MAX_MODELS_BYTES,
-                TrackerList::Rumours => MAX_RESPONSE_BYTES,
-            };
             let page = self
                 .client
                 .get_up_to(limit, url, cache.as_ref(), at)
@@ -149,24 +172,11 @@ impl RefreshService {
             Ok::<_, Failure>(Some((items, page.cache)))
         }
         .await;
-        let (db, cooldowns) = (self.db.clone(), self.client.cooldowns.clone());
-        spawn_blocking(move || {
-            let mut db = lock(&db);
-            let done = now();
-            let saved = match result {
-                Ok(Some((items, cache))) => {
-                    db.save_tracker_items(list, &items, &cache, READER, done)
-                }
-                Ok(None) => db.save_tracker_check(list, done, None),
-                Err(failure) => db.save_tracker_check(list, done, Some(&failure.message)),
-            };
-            if let Err(error) = save_cooldowns(&mut db, &cooldowns, done) {
-                tracing::warn!(%error, "Could not save the request limits");
-            }
-            saved
-        })
-        .await??;
-        Ok(true)
+        match result {
+            Ok(Some((items, cache))) => TrackerUpdate::Downloaded(items, cache),
+            Ok(None) => TrackerUpdate::NotModified,
+            Err(failure) => TrackerUpdate::Failed(failure.message),
+        }
     }
 }
 
@@ -275,8 +285,20 @@ mod tests {
         let tracker = shown(&service, minute(14));
         assert_eq!(tracker.rumour_check, good(0));
         assert_eq!(tracker.released_check, good(0));
-        assert_eq!(tracker.released[0].name, "Neon");
+        assert_eq!(tracker.released[0].model.name, "Neon");
         assert_eq!(tracker.rumours[0].rumour.name, "Neon 2");
+        assert!(tracker.changes.is_empty());
+        let watch = diffwire_core::ModelWatch {
+            lab: "google".into(),
+            key: Some("neon 2".into()),
+        };
+        {
+            let mut db = lock(&service.db);
+            db.set_model_watch(&watch, true).unwrap();
+            let mut settings = db.settings().unwrap();
+            settings.model_notifications = diffwire_core::ModelNotifications::On;
+            db.save_settings(&settings).unwrap();
+        }
 
         // Unchanged rumours, while the other list is down.
         server.reset().await;
@@ -312,6 +334,20 @@ mod tests {
         let tracker = shown(&service, minute(16));
         assert!(tracker.rumours.is_empty());
         assert_eq!(tracker.released_check, good(16));
+        assert_eq!(tracker.watches, [watch]);
+        assert_eq!(
+            tracker.model_notifications,
+            diffwire_core::ModelNotifications::On
+        );
+        assert_eq!(
+            lock(&service.db)
+                .take_model_notifications(minute(16))
+                .unwrap(),
+            tracker.changes
+        );
+        let wire = serde_json::to_value(&tracker).unwrap();
+        assert_eq!(wire["changes"][0]["kind"], "released");
+        assert_eq!(wire["changes"][0]["rumour_ids"][0], "n2");
     }
 
     #[tokio::test]

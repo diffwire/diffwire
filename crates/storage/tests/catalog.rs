@@ -1248,6 +1248,9 @@ fn migration_017_moves_unmodified_chrome_to_browsers_and_leaves_edited_chrome_al
                  ALTER TABLE ingestion DROP COLUMN endpoint;
                  ALTER TABLE releases DROP COLUMN official;
                  DROP TABLE host_cooldowns;
+                 DROP TABLE model_watches;
+                 DROP TABLE known_models;
+                 DROP TABLE model_changes;
                  DROP TABLE tracker_lists;",
             )
             .unwrap();

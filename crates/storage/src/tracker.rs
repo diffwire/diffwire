@@ -1,10 +1,14 @@
+mod changes;
+#[cfg(test)]
+mod tests;
+
 use crate::{
     Database, HttpCache, Result,
     db::{optional_stamp, stamp},
 };
-use diffwire_core::{MAX_MESSAGE_BYTES, shorten};
+use diffwire_core::{MAX_MESSAGE_BYTES, ModelListing, Rumour, TrackModels, shorten};
 use jiff::Timestamp;
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
 
 /// A list that the model tracker downloads.
@@ -33,6 +37,18 @@ pub struct TrackerCheck {
     pub error: Option<String>,
 }
 
+pub enum TrackerUpdate<T> {
+    Skipped,
+    NotModified,
+    Failed(String),
+    Downloaded(Vec<T>, HttpCache),
+}
+
+pub(super) fn clear_model_notifications(db: &Connection) -> Result<()> {
+    db.execute("UPDATE model_changes SET pending=0 WHERE pending=1", [])?;
+    Ok(())
+}
+
 impl Database {
     pub fn tracker_check(&self, list: TrackerList) -> Result<TrackerCheck> {
         let mut stmt = self.0.prepare_cached(
@@ -56,24 +72,62 @@ impl Database {
     }
 
     pub fn tracker_items<T: DeserializeOwned>(&self, list: TrackerList) -> Result<Vec<T>> {
-        let stored: Option<String> = self
-            .0
-            .prepare_cached("SELECT items_json FROM tracker_lists WHERE name=?")?
-            .query_row([list.name()], |row| row.get(0))
-            .optional()?;
-        Ok(stored.map_or(Ok(Vec::new()), |json| serde_json::from_str(&json))?)
+        Ok(saved(&self.0, list)?.0)
     }
 
-    pub fn save_tracker_items<T: Serialize>(
+    /// Compare both downloads together: a release and its rumour can change in either order.
+    pub fn save_tracker_refresh(
         &mut self,
-        list: TrackerList,
-        items: &[T],
-        cache: &HttpCache,
+        released: TrackerUpdate<ModelListing>,
+        rumours: TrackerUpdate<Rumour>,
         reader: &str,
         at: Timestamp,
     ) -> Result<()> {
-        self.0
-            .prepare_cached(
+        let settings = self.settings()?;
+        // Tracking might have been switched off while a request was in flight.
+        if settings.track_models == TrackModels::Off {
+            return Ok(());
+        }
+        let tx = self.0.transaction()?;
+        clear_model_notifications(&tx)?;
+        if matches!(released, TrackerUpdate::Downloaded(..))
+            || matches!(rumours, TrackerUpdate::Downloaded(..))
+        {
+            changes::record(&tx, &released, &rumours, settings.model_notifications, at)?;
+        }
+        save(&tx, TrackerList::Released, released, reader, at)?;
+        save(&tx, TrackerList::Rumours, rumours, reader, at)?;
+        changes::prune(&tx, at)?;
+        tx.commit()?;
+        Ok(())
+    }
+}
+
+/// A failed first check also creates a row, but only a download sets the reader.
+fn saved<T: DeserializeOwned>(db: &Connection, list: TrackerList) -> Result<(Vec<T>, bool)> {
+    let stored: Option<(String, bool)> = db
+        .prepare_cached("SELECT items_json, reader IS NOT NULL FROM tracker_lists WHERE name=?")?
+        .query_row([list.name()], |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()?;
+    match stored {
+        Some((json, baseline)) => Ok((serde_json::from_str(&json)?, baseline)),
+        None => Ok((vec![], false)),
+    }
+}
+
+fn save<T: Serialize>(
+    db: &Connection,
+    list: TrackerList,
+    update: TrackerUpdate<T>,
+    reader: &str,
+    at: Timestamp,
+) -> Result<()> {
+    let error = match update {
+        TrackerUpdate::Skipped => return Ok(()),
+        TrackerUpdate::Failed(message) => Some(shorten(message, MAX_MESSAGE_BYTES)),
+        TrackerUpdate::NotModified => None,
+        TrackerUpdate::Downloaded(items, cache) => {
+            db.prepare_cached(
                 "INSERT INTO tracker_lists
                  (name,items_json,etag,last_modified,reader,checked_at,success_at)
                  VALUES(?1,?2,?3,?4,?5,?6,?6)
@@ -83,77 +137,22 @@ impl Database {
             )?
             .execute(params![
                 list.name(),
-                serde_json::to_string(items)?,
+                serde_json::to_string(&items)?,
                 cache.etag,
                 cache.last_modified,
                 reader,
                 stamp(at)
             ])?;
-        Ok(())
-    }
-
-    /// Record a check that brought nothing new, or failed. The saved list stays.
-    pub fn save_tracker_check(
-        &mut self,
-        list: TrackerList,
-        at: Timestamp,
-        error: Option<&str>,
-    ) -> Result<()> {
-        let error = error.map(|error| shorten(error.to_owned(), MAX_MESSAGE_BYTES));
-        self.0
-            .prepare_cached(
-                "INSERT INTO tracker_lists(name,checked_at,success_at,error)
-                 VALUES(?1,?2,iif(?3 IS NULL,?2,NULL),?3)
-                 ON CONFLICT(name) DO UPDATE SET checked_at=excluded.checked_at,
-                 success_at=coalesce(excluded.success_at,success_at),error=excluded.error",
-            )?
-            .execute(params![list.name(), stamp(at), error])?;
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use diffwire_core::Catalog;
-
-    fn at(minute: i64) -> Timestamp {
-        "2026-12-27T00:00:00Z".parse::<Timestamp>().unwrap()
-            + jiff::SignedDuration::from_mins(minute)
-    }
-
-    #[test]
-    fn tracker_checks_keep_saved_items_on_error_and_shorten_long_messages() {
-        let catalog = Catalog {
-            categories: Vec::new(),
-            sources: Vec::new(),
-        };
-        let mut db = Database::in_memory(&catalog, at(0)).unwrap();
-        let cache = HttpCache {
-            etag: Some("\"1\"".into()),
-            last_modified: None,
-        };
-        db.save_tracker_items(TrackerList::Rumours, &["a"], &cache, "0.1.0", at(1))
-            .unwrap();
-        let long = "x".repeat(MAX_MESSAGE_BYTES + 200);
-        db.save_tracker_check(TrackerList::Rumours, at(2), Some(&long))
-            .unwrap();
-        let check = db.tracker_check(TrackerList::Rumours).unwrap();
-        assert_eq!(check.checked_at, Some(at(2)));
-        assert_eq!(check.success_at, Some(at(1)));
-        assert_eq!(
-            check.error.as_deref().map(str::len),
-            Some(MAX_MESSAGE_BYTES)
-        );
-        assert_eq!(
-            db.tracker_items::<String>(TrackerList::Rumours).unwrap(),
-            ["a"]
-        );
-
-        db.save_tracker_check(TrackerList::Rumours, at(3), None)
-            .unwrap();
-        let check = db.tracker_check(TrackerList::Rumours).unwrap();
-        assert_eq!(check.success_at, Some(at(3)));
-        assert_eq!(check.error, None);
-    }
+            return Ok(());
+        }
+    };
+    // A failed or unchanged check leaves the saved list intact.
+    db.prepare_cached(
+        "INSERT INTO tracker_lists(name,checked_at,success_at,error)
+         VALUES(?1,?2,iif(?3 IS NULL,?2,NULL),?3)
+         ON CONFLICT(name) DO UPDATE SET checked_at=excluded.checked_at,
+         success_at=coalesce(excluded.success_at,success_at),error=excluded.error",
+    )?
+    .execute(params![list.name(), stamp(at), error])?;
+    Ok(())
 }

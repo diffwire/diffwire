@@ -3,7 +3,8 @@ use crate::{
     db::{optional_stamp, read_stamp, stamp},
 };
 use diffwire_core::{
-    MAX_MESSAGE_BYTES, Settings, SourceHealthStatus, SyncState, https_url, shorten,
+    MAX_MESSAGE_BYTES, ModelNotifications, Settings, SourceHealthStatus, SyncState, TrackModels,
+    https_url, shorten,
 };
 use jiff::Timestamp;
 use rusqlite::{OptionalExtension, params};
@@ -138,6 +139,15 @@ impl Database {
 
     pub fn save_settings(&mut self, settings: &Settings) -> Result<()> {
         let tx = self.0.transaction()?;
+        if settings.track_models == TrackModels::Off {
+            // Keep the cache, but require a fresh, silent baseline for each list on return.
+            tx.execute("UPDATE tracker_lists SET reader=NULL, checked_at=NULL", [])?;
+        }
+        if settings.track_models == TrackModels::Off
+            || settings.model_notifications == ModelNotifications::Off
+        {
+            crate::tracker::clear_model_notifications(&tx)?;
+        }
         for (key, value) in settings.entries() {
             save_meta(&tx, key, value)?;
         }

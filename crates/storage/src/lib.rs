@@ -8,7 +8,7 @@ mod tracker;
 pub use db::Database;
 pub use releases::{repeat_id, shared_id};
 pub use sync_state::{HttpCache, Ingestion};
-pub use tracker::{TrackerCheck, TrackerList};
+pub use tracker::{TrackerCheck, TrackerList, TrackerUpdate};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
