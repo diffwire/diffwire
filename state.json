@@ -3,6 +3,7 @@
     "DeepSeek V4.1 Pro",
     "DeepSeek V5",
     "GLM-5.5",
+    "GPT-6.3 Astra Medium",
     "GPT-6.3 Luna",
     "GPT-6.3 Sol",
     "Gemini 4 Hydrogen Fast",
@@ -25,6 +26,7 @@
     "gpt-6-3-luna": "2026-12-28",
     "gemini-4-hydrogen-fast": "2026-12-28",
     "deepseek-v4-1-pro": "2026-12-28",
-    "gemini-4-krypton": "2026-12-28"
+    "gemini-4-krypton": "2026-12-28",
+    "gpt-6-3-astra-medium": "2026-12-28"
   }
 }

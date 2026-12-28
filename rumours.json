@@ -326,6 +326,23 @@
           "url": "https://www.kocpc.com.tw/archives/669790"
         }
       ]
+    },
+    {
+      "id": "gpt-6-3-astra-medium",
+      "lab": "openai",
+      "name": "GPT-6.3 Astra Medium",
+      "summary": "Named by TestingCatalog. No announcement from OpenAI has been found.",
+      "expected": null,
+      "checked": "2026-12-28",
+      "evidence": [
+        {
+          "kind": "claim",
+          "who": "TestingCatalog",
+          "text": "Named it in “OpenAI adds iPhone and iPad app previews to Codex Cloud”.",
+          "date": "2026-12-28",
+          "url": "https://www.testingcatalog.com/openai-adds-iphone-and-ipad-app-previews-to-codex-cloud/"
+        }
+      ]
     }
   ]
 }
