@@ -19,14 +19,14 @@
     "Qwen4 Plus"
   ],
   "mentioned": {
-    "grok-4-8": "2026-12-28",
-    "grok-4-9": "2026-12-28",
-    "gemini-4-neon-2": "2026-12-28",
-    "gpt-6-3-sol": "2026-12-28",
-    "gpt-6-3-luna": "2026-12-28",
-    "gemini-4-hydrogen-fast": "2026-12-28",
-    "deepseek-v4-1-pro": "2026-12-28",
-    "gemini-4-krypton": "2026-12-28",
-    "gpt-6-3-astra-medium": "2026-12-28"
+    "grok-4-8": "2026-12-29",
+    "grok-4-9": "2026-12-29",
+    "gemini-4-neon-2": "2026-12-29",
+    "gpt-6-3-sol": "2026-12-29",
+    "gpt-6-3-luna": "2026-12-29",
+    "gemini-4-hydrogen-fast": "2026-12-29",
+    "deepseek-v4-1-pro": "2026-12-29",
+    "gemini-4-krypton": "2026-12-29",
+    "gpt-6-3-astra-medium": "2026-12-29"
   }
 }
