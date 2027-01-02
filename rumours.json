@@ -10,7 +10,7 @@
         "who": "Elon Musk",
         "by": null
       },
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -34,7 +34,7 @@
       "name": "Grok 4.9",
       "summary": "Elon Musk named it as the model after Grok 4.8. The model he planned to use for it has since become Grok 4.8, so the January timing he gave may no longer hold.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -51,7 +51,7 @@
       "name": "GPT-6.3 Sol",
       "summary": "Leakers say OpenAI is testing a new Sol model with partners. OpenAI has not announced it, and the name is a guess.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "claim",
@@ -75,7 +75,7 @@
       "name": "GPT-6.3 Luna",
       "summary": "One leaker says partners have had early access to a version of it. OpenAI has not announced it, and the name is a guess.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "claim",
@@ -92,7 +92,7 @@
       "name": "Gemini 4 Neon 2",
       "summary": "A model ID with this name is listed in Google Cloud’s quotas. Google has not announced it.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "sighting",
@@ -116,7 +116,7 @@
       "name": "Gemini 4 Hydrogen Fast",
       "summary": "A model ID with this name was spotted in Google Cloud’s quotas. Google has not announced it, and it may ship under another name.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "sighting",
@@ -137,7 +137,7 @@
         "who": "Reuters",
         "by": null
       },
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "report",
@@ -161,7 +161,7 @@
       "name": "DeepSeek V5",
       "summary": "Said to be planned for training on Huawei chips in 2027. A DeepSeek team lead has denied that a release is close.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "denial",
@@ -185,7 +185,7 @@
       "name": "Gemini 4 Krypton",
       "summary": "The name is in a test file in someone’s personal code, not in anything Google has published.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "claim",
@@ -206,7 +206,7 @@
         "who": "NVIDIA",
         "by": null
       },
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -227,7 +227,7 @@
         "who": "NVIDIA",
         "by": null
       },
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -248,7 +248,7 @@
         "who": "NVIDIA",
         "by": null
       },
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -265,7 +265,7 @@
       "name": "DeepSeek V4.1 Pro",
       "summary": "The larger companion to V4.1 Flash, which DeepSeek mentioned when it released that model. It has given no date.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -282,7 +282,7 @@
       "name": "Qwen4 Flash",
       "summary": "A faster and cheaper model in Alibaba’s Qwen4 family. Qwen4 Max is already out.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -299,7 +299,7 @@
       "name": "Qwen4 Plus",
       "summary": "A mid-range model in Alibaba’s Qwen4 family. Qwen4 Max is already out.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -316,7 +316,7 @@
       "name": "Qwen4 27B",
       "summary": "The Qwen4 model that Alibaba plans for running on your own computer.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "official",
@@ -333,7 +333,7 @@
       "name": "GPT-6.3 Astra Medium",
       "summary": "Named by TestingCatalog. No announcement from OpenAI has been found.",
       "expected": null,
-      "checked": "2027-01-01",
+      "checked": "2027-01-02",
       "evidence": [
         {
           "kind": "claim",
